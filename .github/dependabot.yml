@@ -42,6 +42,14 @@ updates:
             update-types: ["version-update:semver-major"]
           - dependency-name: content-type
             update-types: ["version-update:semver-major"]
+          # Express 5.3 depends on all three at 1, and their 2 changed the API (vary is not a
+          # function). etag is a dev dependency only to compare our tags with what Express sends
+          - dependency-name: vary
+            update-types: ["version-update:semver-major"]
+          - dependency-name: range-parser
+            update-types: ["version-update:semver-major"]
+          - dependency-name: etag
+            update-types: ["version-update:semver-major"]
           # TypeScript 7 has no JS API, which eslint-plugin-sonarjs loads, and its checkJs reads the
           # module.exports types differently (70 errors). Reopen when the tooling moves
           - dependency-name: typescript
