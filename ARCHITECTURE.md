@@ -20,6 +20,13 @@ the claim cannot be made, the route stays generic: that is always correct, only 
 A third step sits on top of the native path: a handler simple enough to be read at startup is
 compiled into a uWS declarative response and never enters JavaScript at all.
 
+Outside both paths there are the routes the user asks uWS to serve directly: `app.uws()` with a
+`(res, req)` handler over uWS's own objects, and `app.uwsLite` with an `(req, res)` handler over two
+small objects. They have no `Request`, no `Response` and no walk, so the rule above does not apply to
+them. They answer before the Express application on every path their pattern takes, wherever they
+were written. `app.uwsLite` also registers an ordinary route, which is what answers under
+`createServer(app)` and supertest.
+
 ## The files
 
 Entry and wiring
@@ -49,6 +56,14 @@ Routing
 | `usage.js`        | reads a handler's source to prove it never touches headers or query             |
 | `utils.js`        | patterns to regex, path overlap, ETags, encoding negotiation, header validation |
 | `tracing.js`      | express's `express.router.request` TracingChannel, the same context as express  |
+
+Routes uWS serves directly
+
+| file           | what it is                                                                         |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `uws-route.js` | `app.uws()`, and the check that keeps a more specific native route from hiding one |
+| `uws-lite.js`  | `app.uwsLite`, `(req, res)` over two small objects, with `use`, body and compress  |
+| `uws-utils.js` | `express.uwsUtils`, query, body, response and compression as functions over uWS    |
 
 Request and response
 
@@ -80,12 +95,12 @@ Middleware and extras
 
 Tools
 
-| file        | what it is                                                                     |
-| ----------- | ------------------------------------------------------------------------------ |
-| `cli.js`    | `npx fulmine migrate / profile / verify / override / angular / create / pnpm`  |
-| `verify.js` | whether this machine and image can load the binary at all                      |
-| `adopt.js`  | `angular` and `pnpm`, the two commands that edit a JSON file instead of source |
-| `create.js` | `npx fulmine.js create`, a new project with a Dockerfile that works            |
+| file        | what it is                                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| `cli.js`    | `npx fulmine migrate / profile / explain / verify / differences / override / angular / create / pnpm` |
+| `verify.js` | whether this machine and image can load the binary at all                                             |
+| `adopt.js`  | `angular` and `pnpm`, the two commands that edit a JSON file instead of source                        |
+| `create.js` | `npx fulmine.js create`, a new project with a Dockerfile that works                                   |
 
 Declarations
 
@@ -109,7 +124,9 @@ Declarations
 4. `declarative.js` tries to compile the last handler into a uWS response. If it can, the route
    never reaches JavaScript again.
 
-Then the catch-all `any("/*")` is registered, and it serves everything else.
+Then the catch-all `any("/*")` is registered, and it serves everything else. The `app.uws()` and
+`app.uwsLite` routes are registered after it, because on the same pattern and method uWS calls the
+last one registered.
 
 Nothing is compiled twice: registering a route after `listen()` takes the granted skips back,
 because that is code the analysis never saw.
