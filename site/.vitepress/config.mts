@@ -131,7 +131,7 @@ export default defineConfig({
                     { text: "WebSockets", link: "/websockets" },
                     { text: "Raw µWS routes", link: "/uws-routes" },
                     { text: "NestJS", link: "/nest" },
-                    { text: "Bull Board, Parse, Keystone", link: "/frameworks" }
+                    { text: "Bull Board, Parse, Keystone, Feathers", link: "/frameworks" }
                 ]
             },
             {

@@ -1,16 +1,16 @@
 ---
-description: Run Bull Board, Parse Server and Keystone 6 on Fulmine.js. What changes in each, the LiveQuery adapter for Parse, and the npm override for Keystone.
+description: Run Bull Board, Parse Server, Keystone 6 and Feathers on Fulmine.js. What changes in each, the LiveQuery adapter for Parse, the npm override for Keystone and socket.io for Feathers.
 ---
 
-# Bull Board, Parse Server and Keystone
+# Bull Board, Parse Server, Keystone and Feathers
 
-These three ship their own Express application, or build one inside. None of them needs a plugin
+These four ship their own Express application, build one inside, or take one from you. None of them needs a plugin
 for Fulmine: what to change is below, one section each.
 
 Bull Board is in the [integration suite](./compatibility.md#tested-frameworks), so CI runs it on
-every commit. Parse Server and Keystone were run by hand, the same requests on Express and on
+every commit. Parse Server, Keystone and Feathers were run by hand, the same requests on Express and on
 Fulmine with the same answers, with the versions written in each section. They need a database to
-start, which is why they are not in the suite.
+start, or an older Express, which is why they are not in the suite.
 
 ## Bull Board
 
@@ -159,3 +159,34 @@ that too, but [through `node:http`](./differences.md), which is the slower of it
 fast one is the app listening by itself, and Keystone has no option for that yet. One difference
 from Express shows in the headers: Fulmine does not send `X-Powered-By` unless asked with
 `app.set("x-powered-by", true)`.
+
+## Feathers
+
+Tried with Feathers 5.0.54. `@feathersjs/express` takes the Express app as second argument, so you
+give it a Fulmine app and the rest of the code is the usual Feathers code:
+
+```js
+const { feathers } = require("@feathersjs/feathers");
+const { default: express, json, urlencoded, rest, notFound, errorHandler } = require("@feathersjs/express");
+const socketio = require("@feathersjs/socketio");
+const fulmine = require("fulmine.js");
+
+const app = express(feathers(), fulmine());
+app.use(json());
+app.use(urlencoded({ extended: true }));
+app.configure(rest());
+app.configure(socketio());
+app.use("messages", new MessageService());
+app.use(notFound());
+app.use(errorHandler());
+
+app.listen(3030);
+```
+
+REST calls, socket.io calls, the realtime events through channels and the errors were the same on
+Express and on Fulmine. socket.io needs `@feathersjs/socketio` 5.0.54 or later: from that version
+it sees the app is on µWS and attaches with `io.attachApp()` (see [WebSockets](./websockets.md#socket-io)).
+Before it, `app.listen()` fails with "attach socket.io to an express request handler function".
+
+Feathers 5 depends on Express 4, so Express stays installed next to Fulmine, but it is not used to
+answer requests. Feathers 6 drops `@feathersjs/express` and is not covered here.
