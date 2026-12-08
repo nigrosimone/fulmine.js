@@ -264,7 +264,8 @@ built first by that suite, so what is compared is what their own build produces.
   controller, registered with `RegisterRoutes(app)`, validation errors included
 - ✅ [Ts.ED](https://tsed.dev) through
   [`@tsed/platform-fulmine`](https://tsed.dev/docs/configuration/fulmine.html): params, validation,
-  errors, body parsers and statics
+  errors, body parsers and statics. A new project starts with `npx -p @tsed/cli tsed init`, choosing
+  Fulmine as platform (@tsed/cli 7.10.0 or later)
 - ✅ [Inversify](https://inversify.io) through `@inversifyjs/http-express`, the app passed as
   `customApp`
 - ✅ [Bull Board](https://github.com/felixmosh/bull-board) through `@bull-board/express`, whose router
