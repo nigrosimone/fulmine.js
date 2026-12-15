@@ -30,6 +30,10 @@ against [express](https://www.http-probe.com/servers/express.html).
   reset before it reads the answer, as with nginx or Kestrel. Reading gigabytes that nobody uses, for
   thousands of clients, fills the kernel buffers. Through `http.createServer(app)` node decides, as
   on Express.
+- **The error of an aborted body has no `received`.** When the client hangs up in the middle of a
+  body, the error handler gets the same `400` with type `request.aborted` as on Express, but µWS does
+  not say how many bytes had arrived. A compressed body is reported too, where body-parser 2.4.0
+  calls nobody.
 - **A compiled route answers `connection: keep-alive` to a client that sent `Connection: close`.** A handler simple enough to be read at registration time is answered by µWS from a response written once at `listen()`, and that response cannot read the request. The socket still closes, so what is wrong is the header and not the transport. A response that would carry a validator is never compiled, so conditional requests behave as on Express, with one exception: `If-None-Match: *` on a GET needs no validator, and a compiled `send()`, `json()` or `sendStatus()` answers it with the full response where Express answers 304. `app.set("declarative responses", false)` turns compiling off.
 - **Informational responses go nowhere.** `res.writeEarlyHints()`, `res.writeContinue()` and `res.writeProcessing()` are all there, take what node's take and throw what node's throw once the head has gone out, but nothing reaches the wire: µWebSockets.js has no API for a `1xx`. They exist so that code written for Express keeps running rather than dying on "is not a function", which is the only thing a drop-in can honestly promise here. `res.addTrailers()` is the same story, and `res.setTimeout()` and `req.setTimeout()` register the listener without changing anything, since µWS runs its own idle timeout, a fixed 10 seconds.
 - For HTTPS, instead of doing this:

@@ -275,6 +275,22 @@ function bodyError(message, status, type, extra) {
 }
 
 /**
+ * What a client that hung up in the middle of the body is to a parser, as raw-body reports it. No
+ * `received`: uWS does not say how much of the body had arrived.
+ *
+ * @param {Request} req
+ * @returns {HttpError}
+ */
+function bodyAbortedError(req) {
+    const length = req._rawHeader("content-length");
+    const encoding = req._rawHeader("content-encoding");
+    // content-length counts the compressed bytes, so body-parser drops it when it inflates
+    const inflates = encoding !== undefined && encoding.toLowerCase() !== "identity";
+    const expected = length === undefined || inflates ? null : Number(length);
+    return bodyError("request aborted", 400, "request.aborted", { code: "ECONNABORTED", expected, length: expected });
+}
+
+/**
  * The same on an error somebody else made, JSON.parse's SyntaxError or a verify hook's, decorated
  * rather than replaced as http-errors does.
  *
@@ -521,11 +537,12 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
         function collectNativeBody(req, res, next, encoding, declared, declaresLength) {
             req.bodyRead = true;
             // the body is this callback's, _settleBody has nothing to stream
-            req._bodyClaimed = true;
+            req._bodyClaimed = next;
             // the Readable never runs, and a later parser asks it
             req.complete = true;
             req.readable = false;
             req._res.collectBody(limit, (/** @type {ArrayBuffer|Buffer|null} */ body) => {
+                req._bodyClaimed = true;
                 // called from uWS's data event, already corked as the route handler: no cork of
                 // our own until this returns, 4.2% of the profile on arena-baseline-post
                 res._corkNeeded = false;
@@ -597,6 +614,10 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
             // uWS keeps delivering chunks after an oversized body was refused
             let finished = false;
 
+            // the body is this handler's: _settleBody must not replace it with the stream, and an
+            // abort goes to next()
+            req._bodyClaimed = next;
+
             /**
              * A zlib throw as body-parser's 400, what was kept of the body dropped.
              *
@@ -604,6 +625,7 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
              */
             function failInflate(err) {
                 finished = true;
+                req._bodyClaimed = true;
                 abs.length = 0;
                 target = null;
                 if (err.code === "ERR_BUFFER_TOO_LARGE") {
@@ -632,6 +654,7 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                 totalSize += buf.length;
                 if (totalSize > limit) {
                     finished = true;
+                    req._bodyClaimed = true;
                     abs.length = 0;
                     target = null;
                     closeAfterResponse(req, res, lengthNumber - (inflate ? rawSize : totalSize));
@@ -689,6 +712,7 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                     return;
                 }
                 finished = true;
+                req._bodyClaimed = true;
                 if (inflate) {
                     // the finish pass tells a truncated stream, a 400 to body-parser
                     let tail;
@@ -726,8 +750,6 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
 
             // straight from uWS unless the stream already started
             if (!req.receivedData) {
-                // the body is this handler's, _settleBody must not replace it with the stream
-                req._bodyClaimed = true;
                 req._res.onData((/** @type {ArrayBuffer} */ ab, /** @type {boolean} */ isLast) => {
                     onData(ab);
                     if (isLast) {
@@ -1116,6 +1138,7 @@ const multipart = createBodyParser(
 );
 
 module.exports = {
+    bodyAbortedError,
     json,
     multipart,
     raw,

@@ -358,8 +358,9 @@ module.exports = class Request extends LazyReadable {
 
     /**
      * Whether someone registered with uWS for the body: the request's own stream, or a parser
-     * collecting it natively. Settled once the synchronous dispatch is over, see _settleBody.
-     * @type {boolean|undefined}
+     * collecting it natively. Settled once the synchronous dispatch is over, see _settleBody. While
+     * a parser waits for the body it is the parser's next(), which a client abort is reported to.
+     * @type {true|((err?: unknown) => void)|undefined}
      */
     _bodyClaimed;
 
@@ -662,7 +663,7 @@ module.exports = class Request extends LazyReadable {
      * over takes no handler, uWS throws on one; its unread body is consumed by uWS's own parser.
      */
     _settleBody() {
-        if (this._declaresBody === true && this._bodyClaimed !== true && !this.#responseEnded) {
+        if (this._declaresBody === true && this._bodyClaimed === undefined && !this.#responseEnded) {
             this._subscribeBody();
         }
     }

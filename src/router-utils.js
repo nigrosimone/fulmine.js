@@ -23,6 +23,7 @@ const Request = require("./request.js");
 const { METHODS } = require("http");
 const { tracing } = require("./tracing.js");
 const { callbackUsage } = require("./usage.js");
+const { bodyAbortedError } = require("./body-parser.js");
 
 /** @typedef {import("./walk.js")} Walk */
 /** @typedef {import("./router.js")} Router */
@@ -783,7 +784,17 @@ function onNativeAborted() {
     // node's order: 'aborted', the response destroyed ('close' once, a later write
     // ERR_STREAM_DESTROYED, no 'error'), then the request. The error only to a listener, a
     // destroy(err) without one takes down the process
+    // a parser still waiting for the body: it never arrived whole, and the error goes to its next()
+    const parserNext = request._bodyClaimed;
+    const bodyCut = typeof parserNext === "function";
+    if (bodyCut) {
+        request._bodyClaimed = true;
+        request.complete = false;
+    }
     request.emit("aborted");
+    if (bodyCut) {
+        parserNext(bodyAbortedError(request));
+    }
     response.destroy();
     request.destroy(request.listenerCount("error") > 0 ? err : undefined);
     response.socket?.emit("error", err);
