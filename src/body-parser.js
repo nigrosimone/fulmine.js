@@ -35,6 +35,10 @@ const { fastQueryParse, NullObject, bindContext, httpError, httpErrorName, memoi
 // sent body cannot pin more memory than a real one
 const MAX_PREALLOCATED_BODY = 1024 * 1024;
 
+// what zlib is fed at once, as much as node reads from a socket: uWS hands over up to 512 KB, and
+// brotli gives nothing back of an input that ends corrupt
+const INFLATE_SLICE = 64 * 1024;
+
 // what the finish pass feeds zlib: no bytes, only the flush flag
 const EMPTY_BUFFER = Buffer.alloc(0);
 
@@ -410,6 +414,16 @@ function zstdDecompress() {
 }
 
 /**
+ * What one zlib call may write with `left` bytes before the limit: one more, to tell it was passed.
+ *
+ * @param {number} left
+ * @returns {number}
+ */
+function maxInflated(left) {
+    return left < kMaxLength ? Math.floor(left) + 1 : kMaxLength;
+}
+
+/**
  * The decompressor for a Content-Encoding, undefined for identity, false for one nobody knows.
  *
  * A 512 KB chunk of a bomb inflates to 500 MB in one call, so maxOutputLength stops zlib at the limit.
@@ -423,7 +437,7 @@ function createInflate(contentEncoding, limit) {
     if (encoding === "identity") {
         return;
     }
-    const options = { maxOutputLength: limit < kMaxLength ? Math.floor(limit) + 1 : kMaxLength };
+    const options = { maxOutputLength: maxInflated(limit) };
     let stream;
     switch (encoding) {
         case "deflate":
@@ -635,13 +649,28 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                     next(
                         bodyError("request entity too large", 413, "entity.too.large", {
                             limit: limit,
-                            // at least: that one call alone wrote more than the limit
-                            received: totalSize + limit + 1
+                            // at least: zlib stopped at the first byte past the limit
+                            received: Math.floor(limit) + 1
                         })
                     );
                     return;
                 }
                 next(inflateError(/** @type {Inflater} */ (inflate), err));
+            }
+
+            /**
+             * Inflates a chunk, zlib stopped at what is left of the limit: the limit passed before
+             * corrupt data is a 413, as body-parser.
+             *
+             * @param {Buffer} buf
+             * @param {number} [flag]
+             * @returns {Buffer}
+             */
+            function inflateChunk(buf, flag) {
+                const decompressor = /** @type {Inflater} */ (inflate);
+                // node reads it at every call, the constructor option only sets it
+                /** @type {any} */ (decompressor.instance)._maxOutputLength = maxInflated(limit - totalSize);
+                return decompressor.process(buf, flag);
             }
 
             /**
@@ -696,11 +725,18 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                 }
                 if (inflate) {
                     rawSize += buf.length;
-                    try {
-                        buf = inflate.process(buf);
-                    } catch (e) {
-                        return failInflate(/** @type {HttpError} */ (e));
+                    for (let at = 0; at < buf.length; at += INFLATE_SLICE) {
+                        let inflated;
+                        try {
+                            inflated = inflateChunk(buf.subarray(at, at + INFLATE_SLICE));
+                        } catch (e) {
+                            return failInflate(/** @type {HttpError} */ (e));
+                        }
+                        if (!keepChunk(inflated)) {
+                            return;
+                        }
                     }
+                    return;
                 }
 
                 keepChunk(buf);
@@ -717,7 +753,7 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                     // the finish pass tells a truncated stream, a 400 to body-parser
                     let tail;
                     try {
-                        tail = inflate.process(EMPTY_BUFFER, inflate._finishFlag);
+                        tail = inflateChunk(EMPTY_BUFFER, inflate._finishFlag);
                     } catch (e) {
                         return failInflate(/** @type {HttpError} */ (e));
                     }
