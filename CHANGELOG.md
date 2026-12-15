@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.34.5](https://github.com/nigrosimone/fulmine.js/compare/v5.34.4...v5.34.5) (2026-12-15)
+
+### Bug Fixes
+
+* **body-parser:** answer 413, not 400, when a compressed body passes the limit before corrupt data ([14627a0](https://github.com/nigrosimone/fulmine.js/commit/14627a017aa0134cefa2d6324e9e33783b91418c))
+* **body-parser:** report a client abort in the middle of the body, as Express ([44e953c](https://github.com/nigrosimone/fulmine.js/commit/44e953c0abe8e0cec72ec8b0e293fa655dfbf650))
+* **deps:** bump qs to 6.17.2 ([b7de428](https://github.com/nigrosimone/fulmine.js/commit/b7de428ba540335feb3801138445f1ceeba69363))
+* **request:** no aborted once the request was read, and req.signal only when the client goes ([af39494](https://github.com/nigrosimone/fulmine.js/commit/af3949425ed03b07b2153153b752885945609749))
+* **site:** no double quotes in page descriptions, VitePress breaks the meta tag ([1d69742](https://github.com/nigrosimone/fulmine.js/commit/1d697421e8e2579dc584ee38cd6da56cb4a0857d))
+
 ## [5.34.4](https://github.com/nigrosimone/fulmine.js/compare/v5.34.3...v5.34.4) (2026-11-25)
 
 ### Bug Fixes
