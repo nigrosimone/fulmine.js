@@ -14,8 +14,7 @@ const app = express();
 let events = [];
 
 app.use((req, res, next) => {
-    // only while the body is incomplete: after a whole one uWS still emits it and node does not
-    req.on("aborted", () => req.complete || events.push("aborted"));
+    req.on("aborted", () => events.push("aborted"));
     res.on("close", () => events.push("res close"));
     next();
 });

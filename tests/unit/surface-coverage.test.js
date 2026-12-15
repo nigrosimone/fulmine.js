@@ -65,9 +65,7 @@ async function surfaceOf(framework) {
 // taken out.
 const GAPS = {
     request: new Set([
-        // node's, and reachable: an application does read them. req.aborted is deprecated in node
-        // but still read by middleware, and `upgrade` is what on-finished looks at first
-        "aborted",
+        // node's, and reachable: `upgrade` is what on-finished looks at first
         "upgrade",
         // an IncomingMessage carries these for a client response and leaves them null on a server
         // request, so what is missing is two nulls

@@ -781,22 +781,28 @@ function onNativeAborted() {
     err.code = "ECONNRESET";
     response.aborted = true;
     response.finished = true;
-    // node's order: 'aborted', the response destroyed ('close' once, a later write
-    // ERR_STREAM_DESTROYED, no 'error'), then the request. The error only to a listener, a
-    // destroy(err) without one takes down the process
     // a parser still waiting for the body: it never arrived whole, and the error goes to its next()
     const parserNext = request._bodyClaimed;
-    const bodyCut = typeof parserNext === "function";
-    if (bodyCut) {
+    if (typeof parserNext === "function") {
         request._bodyClaimed = true;
         request.complete = false;
     }
-    request.emit("aborted");
-    if (bodyCut) {
-        parserNext(bodyAbortedError(request));
+    if (request.complete && (request.bodyRead || request.readableEnded)) {
+        // read to its end, by a parser or off the stream: to node the request is over, not aborted
+        request.destroy();
+        response.destroy();
+    } else {
+        // node's order: 'aborted', the response destroyed ('close' once, a later write
+        // ERR_STREAM_DESTROYED, no 'error'), then the request. The error only to a listener, a
+        // destroy(err) without one takes down the process
+        /** @type {{aborted?: boolean}} */ (request).aborted = true;
+        request.emit("aborted");
+        if (typeof parserNext === "function") {
+            parserNext(bodyAbortedError(request));
+        }
+        response.destroy();
+        request.destroy(request.listenerCount("error") > 0 ? err : undefined);
     }
-    response.destroy();
-    request.destroy(request.listenerCount("error") > 0 ? err : undefined);
     response.socket?.emit("error", err);
 }
 

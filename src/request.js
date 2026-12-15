@@ -748,7 +748,7 @@ module.exports = class Request extends LazyReadable {
     }
 
     /**
-     * node's `req.signal`, fired when the request is over: `@angular/ssr` reads it to give up a
+     * node's `req.signal`, fired when the client goes before the answer: `@angular/ssr` reads it to give up a
      * render. Made on the first ask.
      *
      * @returns {AbortSignal}
@@ -759,12 +759,17 @@ module.exports = class Request extends LazyReadable {
             const controller = new AbortController();
             extras.abortController = controller;
             const stop = () => controller.abort();
-            if (this.res?.aborted || this.res?.finished) {
+            if (this.res?.aborted) {
                 stop();
             } else {
-                // a client abort is reported on the request, never as a close on the response
                 this.once("aborted", stop);
-                this.once("close", stop);
+                // a request read to its end emits no 'aborted', and its own 'close' comes with the
+                // last byte of the body, the client still there
+                this.res?.once("close", () => {
+                    if (this.res.aborted) {
+                        stop();
+                    }
+                });
             }
         }
 
@@ -1575,3 +1580,6 @@ module.exports = class Request extends LazyReadable {
 // Express's other name for req.get, on the prototype so no own property is written per request
 /** @type {{header?: typeof module.exports.prototype.get}} */ (module.exports.prototype).header =
     module.exports.prototype.get;
+
+// node's req.aborted, on the prototype for the same reason: only an abort writes its own
+/** @type {{aborted?: boolean}} */ (module.exports.prototype).aborted = false;
