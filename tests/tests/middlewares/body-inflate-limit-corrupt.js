@@ -23,6 +23,9 @@ const compressors = {
     br: (buf) => zlib.brotliCompressSync(buf, { finishFlush: BROTLI_OPERATION_FLUSH })
 };
 
+// Bun's own brotli stream reports the corrupt data first, so Express answers 400 there
+if (process.versions.bun) delete compressors.br;
+
 /** Random bytes do not compress, so half of the wire is half of the body: two writes, apart in time. */
 function post(encoding, body) {
     return new Promise((resolve, reject) => {
