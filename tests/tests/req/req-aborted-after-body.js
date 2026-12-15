@@ -7,6 +7,7 @@
 // NODE: Deno's node:http answers this differently from node's, and Express on Deno with it
 
 const express = require("express");
+const http = require("http");
 const net = require("net");
 
 const app = express();
@@ -62,7 +63,9 @@ function sendAndHangUp(method, path) {
 app.listen(13333, async () => {
     console.log("Server is running on port 13333");
 
-    for (const query of ["", "?error=1", "?signal=1", "?signal=1&answer=1"]) {
+    // node 22 has no req.signal, and Express there has none either
+    const signals = "signal" in http.IncomingMessage.prototype ? ["?signal=1", "?signal=1&answer=1"] : [];
+    for (const query of ["", "?error=1", ...signals]) {
         for (const [method, path] of [
             ["GET", "/unread"],
             ["POST", "/unread"],
