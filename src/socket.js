@@ -19,8 +19,6 @@ limitations under the License.
 
 /** @typedef {import("./response.js")} Response */
 
-// events is faster at init, tseep is faster at sending events
-// since we create a ton of objects and dont send a ton of events, its better to use events here
 const { EventEmitter } = require("events");
 const { kShapeMode } = require("./response-utils.js");
 

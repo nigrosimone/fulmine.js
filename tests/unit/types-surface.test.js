@@ -116,13 +116,6 @@ const INTERNAL = new Set([
     "mergeParams",
     "params",
     "strict",
-    // tseep's emitter, which the application extends rather than node's
-    "addListenerBound",
-    "removeListenerBound",
-    "hasListeners",
-    "onceEvents",
-    "events",
-    "maxListeners",
     // the request's
     "bodyRead",
     "endsWithSlash",

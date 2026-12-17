@@ -35,7 +35,7 @@ const {
 const Response = require("./response.js");
 const Request = require("./request.js");
 const Route = require("./route.js");
-const { EventEmitter } = require("tseep");
+const { EventEmitter } = require("events");
 const statuses = require("statuses");
 const { METHODS } = require("http");
 const { isNodeRequest, serveNodeRequest } = require("./node-shim.js");
@@ -1687,8 +1687,3 @@ for (const method of methods) {
         return this.createRoute(method, path, this, ...callbacks);
     };
 }
-
-// node's EventEmitter has rawListeners; tseep's types declare it, its code does not have it
-/** @type {any} */ (module.exports.prototype).rawListeners = function rawListeners(/** @type {any} */ event) {
-    return this.listeners(event);
-};

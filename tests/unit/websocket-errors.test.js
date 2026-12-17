@@ -82,6 +82,40 @@ test("an upgrade hook whose promise rejects does the same", async () => {
     }
 });
 
+test("an upgrade error nobody listens for refuses the socket and leaves the process up", async () => {
+    const app = express();
+    app.ws("/boom", {
+        upgrade() {
+            throw new Error("no room");
+        },
+        message() {}
+    });
+    app.ws("/later", {
+        async upgrade() {
+            throw new Error("checked, and no");
+        },
+        message() {}
+    });
+    // the runner has its own listeners and would swallow both
+    /** @type {any[]} */
+    const stray = [];
+    const onStray = (/** @type {any} */ err) => stray.push(err.message);
+    process.on("uncaughtException", onStray);
+    process.on("unhandledRejection", onStray);
+    const server = app.listen(0);
+    try {
+        assert.strictEqual(await handshake(app.address().port, "/boom"), 500);
+        assert.strictEqual(await handshake(app.address().port, "/later"), 500);
+        // an unhandled rejection would surface on a later turn
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.deepStrictEqual(stray, []);
+    } finally {
+        process.off("uncaughtException", onStray);
+        process.off("unhandledRejection", onStray);
+        await new Promise((resolve) => server.close(() => resolve(undefined)));
+    }
+});
+
 test("an upgrade that answers the response itself is left as it answered", async () => {
     const app = express();
     app.ws("/gated", {

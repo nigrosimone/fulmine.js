@@ -128,6 +128,19 @@ function collectRoutes(router) {
 }
 
 /**
+ * Tells the app's "error" listeners. Only if there are any: node's emit throws an error nobody
+ * hears, and here that would take the process down for a refused upgrade.
+ *
+ * @param {Router} app
+ * @param {unknown} err
+ */
+function reportUpgradeError(app, err) {
+    if (app.listenerCount("error") > 0) {
+        app.emit("error", err);
+    }
+}
+
+/**
  * The uWS upgrade handler for one route: builds this project's request and response, offers them
  * to the application's own `upgrade` hook, and completes the handshake unless that hook answered.
  *
@@ -204,7 +217,7 @@ function makeUpgradeHandler(app, path, behavior) {
                     response.status(500).end();
                 });
             }
-            app.emit("error", err);
+            reportUpgradeError(app, err);
             return;
         }
 
@@ -230,7 +243,7 @@ function makeUpgradeHandler(app, path, behavior) {
                     response.status(500).end();
                 });
             }
-            app.emit("error", err);
+            reportUpgradeError(app, err);
         });
     };
 }
