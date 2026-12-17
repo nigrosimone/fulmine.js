@@ -5,8 +5,8 @@ import data from "./realapps.json";
 
 const arms = [
     { key: "express", label: "Express", us: false },
-    { key: "fulmine", label: "fulmine, no change", us: true },
-    { key: "fulmine + patch", label: "fulmine, best setup", us: true }
+    { key: "fulmine", label: "Fulmine, no change", us: true },
+    { key: "fulmine + patch", label: "Fulmine, best setup", us: true }
 ] as const;
 
 // the projects, for a reader who has not heard of them
@@ -41,9 +41,9 @@ const less = (project: (typeof data.projects)[number], arm: string) =>
             </ul>
         </div>
         <figcaption>
-            CPU time one active user costs the server in a day: the page, the API calls, the syncs, a new release now
-            and then. Their own endpoints with Chrome's headers, one ARM core, Node 24. The noise of the machine is
-            under {{ Math.ceil(Math.max(...data.projects.map((p) => p.noise)) * 100) }}%.
+            Daily CPU time per active user for page loads, API calls and syncs. Tests ran on one ARM core with Node 24
+            and Chrome request headers. Measurement noise was under
+            {{ Math.ceil(Math.max(...data.projects.map((p) => p.noise)) * 100) }}%.
         </figcaption>
     </figure>
 </template>

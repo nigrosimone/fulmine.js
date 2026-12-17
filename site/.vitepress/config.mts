@@ -29,6 +29,7 @@ export default defineConfig({
     // the fastest CPU type of the last CI runs on a large route table, see speedups.mjs
     description: `Drop-in Express 5 replacement on uWebSockets.js, up to ${speedups.headline}x faster on large route tables. Your middleware keeps working.`,
     lang: "en",
+    appearance: "dark",
     cleanUrls: true,
     // Load documentation when requested instead of downloading every visible homepage link.
     router: { prefetchLinks: false },
@@ -104,12 +105,13 @@ export default defineConfig({
         }
     },
     themeConfig: {
-        logo: { src: "/logo-mark.svg", alt: "", width: 24, height: 24 },
+        logo: { src: "/logo-mark.svg", alt: "", width: 36, height: 36 },
         nav: [
             { text: "Guide", link: "/migrating" },
+            { text: "Benchmarks", link: "/#benchmarks" },
             { text: "Performance", link: "/performance" },
             { text: "Compare", link: "/compare" },
-            { text: "npm", link: "https://www.npmjs.com/package/fulmine.js" }
+            { text: "Examples", link: "/examples/" }
         ],
         sidebar: [
             {

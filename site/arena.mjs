@@ -2,37 +2,81 @@
 // The composite is read from the board the arena renders itself, it is never recomputed here.
 import { writeFile } from "node:fs/promises";
 
-const board = "https://www.http-arena.com/";
+const board = "https://http-arena.com/";
 
-const [html, data] = await Promise.all([
-    fetch(board).then((r) => r.text()),
-    fetch(new URL("data.json", board)).then((r) => r.json())
-]);
+async function get(path) {
+    const response = await fetch(new URL(path, board));
+    if (!response.ok) throw new Error(`${response.url}: ${response.status}`);
+    return response;
+}
 
-// the board lists tuned entries too, the default view (and the badges) keep only the standard ones
+const [html, data] = await Promise.all([get("/").then((r) => r.text()), get("/data.json").then((r) => r.json())]);
+
+const date = html.match(/Results updated <time datetime="(\d{4}-\d{2}-\d{2})"/)?.[1];
+if (!date || !data.rounds?.name || !data.current?.cpu) throw new Error("Missing HttpArena round metadata");
+
+// Metadata is keyed by the displayed name, which can differ from the lowercase URL slug.
+// The board includes tuned entries too, while the default view and the badges use standard ones.
 const rows = [];
 const cell =
-    /<tr><td class="n[^"]*">\d+<\/td><td><a href="\/frameworks\/([^/]+)\/">[^<]*<\/a><\/td><td class="sb-lang">([^<]*)<\/td><td class="n">(\d+)<\/td>(?:<td class="n">[^<]*<\/td>)*<\/tr>/g;
-for (const [, slug, lang, score] of html.matchAll(cell)) {
-    if (data.meta[slug]?.mode === "standard") rows.push({ slug, lang, score: Number(score) });
+    /<tr><td class="n[^"]*">\d+<\/td><td><a href="\/frameworks\/([^/]+)\/">([^<]*)<\/a><\/td><td class="sb-lang">([^<]*)<\/td><td class="n">(\d+)<\/td>/g;
+for (const [, slug, name, lang, score] of html.matchAll(cell)) {
+    const meta = data.meta[name];
+    if (!meta?.mode) throw new Error(`Missing HttpArena configuration for ${name}`);
+    if (meta.mode === "standard") rows.push({ slug, lang, score: Number(score) });
 }
 rows.sort((a, b) => b.score - a.score);
 rows.forEach((row, i) => (row.rank = i + 1));
 
 const us = rows.find((row) => row.slug === "fulmine.js");
-if (rows.length < 50 || !us) throw new Error(`the board changed shape: ${rows.length} rows, fulmine.js ${!!us}`);
+if (rows.length < 50 || !us || !rows.some((row) => row.slug === "express")) {
+    throw new Error(`Incomplete HttpArena board (${rows.length} standard entries)`);
+}
 const js = rows.filter((row) => row.lang === us.lang);
 // the rank in the chart's JavaScript view, which counts TypeScript too
 rows.filter((row) => row.lang === "JS" || row.lang === "TS").forEach((row, i) => (row.jsRank = i + 1));
 
-// everyone ahead of us, then only the flagship entries, the names people know; ranks are on the whole board
+function convert(value, scales) {
+    const match = /^(\d+(?:\.\d+)?)\s*([a-zA-Z]+)$/.exec(value);
+    const result = match && Number(match[1]) * scales[match[2]];
+    if (!Number.isFinite(result) || result <= 0) throw new Error(`Unexpected HttpArena measurement: ${value}`);
+    return result;
+}
+
+// Compare uncapped HTTP/1.1 workloads at matching concurrency, including both compressed JSON runs.
+const workloads = [
+    ["baseline", "Baseline", 4096],
+    ["limited-conn", "Short-lived", 4096],
+    ["async", "Async delay", 32000],
+    ["json-comp", "Compressed JSON", 4096],
+    ["json-comp", "Compressed JSON", 16384],
+    ["json-tls", "JSON over TLS", 4096],
+    ["static-tls", "Static files over TLS", 1024]
+];
+const profiles = workloads.map(([slug, label, connections]) => {
+    const key = `${slug}-${connections}`;
+    const metrics = (name) => {
+        const run = data.results[key]?.find((entry) => entry.fw === name);
+        if (!Number.isSafeInteger(run?.rps) || run.rps <= 0) throw new Error(`Missing result for ${name} in ${key}`);
+        return {
+            rps: run.rps,
+            p99: convert(run.p99_latency, { us: 0.001, ms: 1, s: 1000 }),
+            memory: convert(run.memory, { MiB: 1 / 1024, GiB: 1 })
+        };
+    };
+    return { slug, label, connections, fulmine: metrics("fulmine.js"), express: metrics("express") };
+});
+
 const snapshot = {
-    date: new Date().toISOString().slice(0, 10),
+    date,
+    round: data.rounds.name,
+    cpu: data.current.cpu,
     total: rows.length,
     rank: us.rank,
     jsRank: js.indexOf(us) + 1,
     jsTotal: js.length,
-    rows: rows.filter((row) => row.rank <= us.rank || data.meta[row.slug].type === "flagship")
+    profiles,
+    rows
 };
 await writeFile(new URL(".vitepress/theme/arena.json", import.meta.url), JSON.stringify(snapshot, null, 4) + "\n");
 console.log(`fulmine.js #${snapshot.rank} of ${snapshot.total}, #${snapshot.jsRank} of ${snapshot.jsTotal} in JS`);

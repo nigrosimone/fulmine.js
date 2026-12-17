@@ -23,7 +23,7 @@ onUnmounted(() => clearTimeout(reset));
     <div class="fm-install">
         <span class="fm-install-prompt" aria-hidden="true">$</span>
         <code>{{ command }}</code>
-        <button type="button" aria-label="Copy install command" @click="copy">
+        <button type="button" :aria-label="`Copy ${command}`" @click="copy">
             <svg
                 width="16"
                 height="16"

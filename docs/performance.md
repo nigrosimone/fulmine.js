@@ -5,12 +5,17 @@ description: Explore Fulmine.js benchmarks against Express, how native routing r
 <!--
 <script setup>
 import SpeedupTable from '../site/.vitepress/theme/SpeedupTable.vue'
+import ArenaChart from '../site/.vitepress/theme/ArenaChart.vue'
 </script>
 -->
 
 # Performance
 
-Fulmine is faster than Express where the framework itself is doing the work, and the same speed where it is not. Both halves of that sentence matter, so here is the honest version.
+For a direct comparison, explore [Fulmine.js vs Express on HttpArena](/#benchmarks) by throughput, p99 latency and memory, or jump to the [framework rankings](#framework-rankings).
+
+## Routing and middleware in CI
+
+Our CI benchmarks measure throughput. Fulmine gains the most when routing takes up a large share of the work. For a service with a latency target or a memory limit, check those metrics separately.
 
 **Where it is clearly faster.** Routing and dispatch, request shapes with params and query strings, connection handling. The spreads below are over <!--speedup:period:text-->the last 40 CI runs on 5 CPU types, 27 October 2026 to 3 November 2026<!--/speedup-->, on Node 26: each run lands on the runner GitHub gives it, so a spread says as much about the runners as about the code. Plain routing lands at <!--speedup:plain:to-->1.1x to 2.9x<!--/speedup-->: hello-world <!--speedup:routing/hello-world:to-->1.1x to 1.4x<!--/speedup-->, an API endpoint with params and a query <!--speedup:routing/api-endpoint:to-->1.7x to 2.9x<!--/speedup-->, a query string <!--speedup:routing/query-string:to-->1.3x to 1.9x<!--/speedup-->. Other request shapes: five route shapes served by one process <!--speedup:routing/api-mixed:to-->1.4x to 2.3x<!--/speedup-->, nested routers <!--speedup:routing/nested-routers:to-->1.3x to 1.6x<!--/speedup-->, a urlencoded body <!--speedup:middlewares/body-urlencoded:to-->1.9x to 3.5x<!--/speedup-->, a thousand concurrent connections <!--speedup:connections/high-concurrency:to-->2.0x to 2.2x<!--/speedup-->. Route tables are where the native router shows: a thousand routes <!--speedup:routing/routes-1000:to-->7.5x to 13.6x<!--/speedup-->, with a parameter in every one of them <!--speedup:routing/routes-1000-params:to-->7.9x to 17.2x<!--/speedup-->, a parameterised route in a mounted router <!--speedup:routing/router-mounted-params:to-->4.1x to 8.0x<!--/speedup-->. Those routes go to µWS's own router instead of being scanned, so the gap grows with the table instead of shrinking. Even the chain of 100 middlewares, for a long time the one routing row that stayed even because its cost is calling application code a hundred times, sits at <!--speedup:routing/middlewares-100:to-->1.7x to 2.3x<!--/speedup--> after the per-request work of August 2026. The middleware that ships with Fulmine is its own code, measured against the packages Express uses: `express.static` <!--speedup:middlewares/express-static-small:to-->4.2x to 6.1x<!--/speedup--> on a 4 KiB file, where a small file comes from memory and is checked against the disk on every request, and <!--speedup:middlewares/express-static:to-->1.7x to 2.2x<!--/speedup--> on 250 KiB; a usual stack of helmet, cors, cookie-parser, `express.json()` and morgan <!--speedup:middlewares/realistic-stack:to-->1.6x to 2.4x<!--/speedup-->. The numbers are refreshed from CI with `npm run speedups --prefix site`.
 
@@ -32,13 +37,18 @@ yourself.
 
 ## Public benchmarks
 
-Numbers produced by a project about itself deserve suspicion, so Fulmine also stands in public arenas, run by their own rigs under their own rules:
+### Framework rankings
 
-- **[HttpArena](https://www.http-arena.com/#sort=rps:-1&q=Js)**: thirty profiles on 64-core dedicated hardware, same conditions for every entry, rerun whenever one of them changes. The link lands filtered on the JavaScript entries. No figures are copied here on purpose: the board is the current one and this page would not be.
-- **[web-frameworks](https://web-frameworks-benchmark.vercel.app/frameworks/javascript/)**: in the published round, ranked with the other sixty-odd JavaScript entries on their own hardware. Same rule as above, no figures copied here.
-- **[Sharkbench](https://sharkbench.dev/web/javascript)**: ranked with the JavaScript entries on Node.js and Bun. At the time of writing Fulmine is first on requests per second; memory and latency stability are on the board too, read them there.
+[HttpArena](https://http-arena.com/) combines scores across HTTP/1.1 profiles. Each bar below shows points. For requests per second, see the [six individual workloads](/#benchmarks). The site stores a dated copy of the results, refreshed with `npm run arena --prefix site`.
 
-More to come as their maintainers take the entries in.
+HttpArena uses each framework’s highest-throughput run of three for latency and memory too. At the same connection count, [Fulmine.js](https://http-arena.com/frameworks/fulmine.js/) and [Express](https://http-arena.com/frameworks/express/) can serve different request rates. A higher throughput can come with higher p99 latency. To check a latency target for your own app, send both servers the same number of requests per second.
+
+<ArenaChart />
+
+### Other public benchmarks
+
+- [web-frameworks](https://web-frameworks-benchmark.vercel.app/frameworks/javascript/) benchmarks JavaScript frameworks on its own hardware.
+- [Sharkbench](https://sharkbench.dev/web/javascript) compares throughput, memory and latency stability on Node.js and Bun.
 
 ## Performance tips
 
