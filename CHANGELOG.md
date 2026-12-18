@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.34.6](https://github.com/nigrosimone/fulmine.js/compare/v5.34.5...v5.34.6) (2026-12-18)
+
+### Bug Fixes
+
+* **app:** extend node's EventEmitter as Express does, and drop tseep ([e399848](https://github.com/nigrosimone/fulmine.js/commit/e399848d791c11a8335f4fbbe4e8965b4c7a2e0b))
+* **cli:** migrate reads typescript 7.1, which moved the scanner from unstable/ast to ast ([35d5671](https://github.com/nigrosimone/fulmine.js/commit/35d567101729cba388214f4773662603333c9ff0))
+
 ## [5.34.5](https://github.com/nigrosimone/fulmine.js/compare/v5.34.4...v5.34.5) (2026-12-15)
 
 ### Bug Fixes
