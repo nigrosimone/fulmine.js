@@ -152,16 +152,20 @@ function loadTypeScript(target) {
         return null;
     }
 
-    try {
-        const { createScanner } = load("typescript/unstable/ast/scanner");
-        const { LanguageVariant, SyntaxKind } = load("typescript/unstable/ast");
-        // an unstable subpath: without EndOfFile the token loop would never stop
-        if (SyntaxKind.EndOfFile === undefined) return null;
-        const ts = { createScanner, LanguageVariant, SyntaxKind };
-        return (source, fileName, seen) => findSpecifiersScanner(source, fileName, ts, seen);
-    } catch {
-        return null;
+    // 7.1 moved the scanner from unstable/ast to ast, 7.0 has only the old path
+    for (const base of ["typescript/ast", "typescript/unstable/ast"]) {
+        try {
+            const { createScanner } = load(base + "/scanner");
+            const { LanguageVariant, SyntaxKind } = load(base);
+            // without EndOfFile the token loop would never stop
+            if (SyntaxKind.EndOfFile === undefined) return null;
+            const ts = { createScanner, LanguageVariant, SyntaxKind };
+            return (source, fileName, seen) => findSpecifiersScanner(source, fileName, ts, seen);
+        } catch {
+            // try the next path
+        }
     }
+    return null;
 }
 
 /**
