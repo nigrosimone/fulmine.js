@@ -390,6 +390,15 @@
     font-weight: 450;
 }
 
+.fm-bench-heading .fm-rivals {
+    margin-top: 14px;
+}
+
+.fm-rivals button {
+    padding: 5px 12px;
+    font-size: 13px;
+}
+
 .fm-choices {
     display: flex;
     width: fit-content;
@@ -477,7 +486,7 @@
     white-space: nowrap;
 }
 
-.fm-workload .fm-express-leads strong {
+.fm-workload .fm-rival-leads strong {
     color: var(--fm-ink);
 }
 
@@ -931,7 +940,7 @@
     .fm-bench-heading h2 {
         font-size: clamp(26px, 8.5vw, 36px);
     }
-    .fm-bench-heading .fm-choices {
+    .fm-bench-heading .fm-metrics {
         position: sticky;
         top: 8px;
         z-index: 1;
