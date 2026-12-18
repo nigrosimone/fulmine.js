@@ -112,9 +112,9 @@
             "label": "JSON over TLS",
             "connections": 4096,
             "fulmine": {
-                "rps": 1232608,
-                "p99": 70.72,
-                "memory": 2.1
+                "rps": 1308283,
+                "p99": 6.57,
+                "memory": 2.2
             },
             "express": {
                 "rps": 394866,
@@ -132,8 +132,8 @@
             "label": "Static files over TLS",
             "connections": 1024,
             "fulmine": {
-                "rps": 713714,
-                "p99": 15.56,
+                "rps": 757478,
+                "p99": 3.24,
                 "memory": 3.3
             },
             "express": {
