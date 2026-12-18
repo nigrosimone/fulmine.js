@@ -158,21 +158,21 @@ try {
             path.join(stub, "package.json"),
             JSON.stringify({
                 name: "typescript",
-                version: "7.0.2",
+                version: "7.1.2",
                 type: "module",
                 exports: {
                     ".": "./version.cjs",
-                    "./unstable/ast": "./ast.js",
-                    "./unstable/ast/scanner": "./scanner.js"
+                    "./ast": "./ast.js",
+                    "./ast/scanner": "./scanner.js"
                 }
             })
         );
         fs.writeFileSync(
             path.join(stub, "version.cjs"),
-            'module.exports = { version: "7.0.2", versionMajorMinor: "7.0" };'
+            'module.exports = { version: "7.1.2", versionMajorMinor: "7.1" };'
         );
-        fs.writeFileSync(path.join(stub, "ast.js"), 'export * from "typescript7/unstable/ast";');
-        fs.writeFileSync(path.join(stub, "scanner.js"), 'export * from "typescript7/unstable/ast/scanner";');
+        fs.writeFileSync(path.join(stub, "ast.js"), 'export * from "typescript7/ast";');
+        fs.writeFileSync(path.join(stub, "scanner.js"), 'export * from "typescript7/ast/scanner";');
 
         fs.writeFileSync(path.join(ts7Root, "typed.ts"), FIXTURES["typed.ts"]);
         fs.writeFileSync(path.join(ts7Root, "component.tsx"), FIXTURES["component.tsx"]);
