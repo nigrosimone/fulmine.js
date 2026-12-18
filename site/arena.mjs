@@ -29,7 +29,7 @@ rows.sort((a, b) => b.score - a.score);
 rows.forEach((row, i) => (row.rank = i + 1));
 
 const us = rows.find((row) => row.slug === "fulmine.js");
-if (rows.length < 50 || !us || !rows.some((row) => row.slug === "express")) {
+if (rows.length < 50 || !us || !["express", "fastify"].every((slug) => rows.some((row) => row.slug === slug))) {
     throw new Error(`Incomplete HttpArena board (${rows.length} standard entries)`);
 }
 const js = rows.filter((row) => row.lang === us.lang);
@@ -53,10 +53,12 @@ const workloads = [
     ["json-tls", "JSON over TLS", 4096],
     ["static-tls", "Static files over TLS", 1024]
 ];
+// Fastify subscribes to fewer profiles than Express: a workload it does not run is null for it.
 const profiles = workloads.map(([slug, label, connections]) => {
     const key = `${slug}-${connections}`;
-    const metrics = (name) => {
+    const metrics = (name, required = true) => {
         const run = data.results[key]?.find((entry) => entry.fw === name);
+        if (!run && !required) return null;
         if (!Number.isSafeInteger(run?.rps) || run.rps <= 0) throw new Error(`Missing result for ${name} in ${key}`);
         return {
             rps: run.rps,
@@ -64,7 +66,14 @@ const profiles = workloads.map(([slug, label, connections]) => {
             memory: convert(run.memory, { MiB: 1 / 1024, GiB: 1 })
         };
     };
-    return { slug, label, connections, fulmine: metrics("fulmine.js"), express: metrics("express") };
+    return {
+        slug,
+        label,
+        connections,
+        fulmine: metrics("fulmine.js"),
+        express: metrics("express"),
+        fastify: metrics("fastify", false)
+    };
 });
 
 const snapshot = {

@@ -11,7 +11,7 @@ import ArenaChart from '../site/.vitepress/theme/ArenaChart.vue'
 
 # Performance
 
-For a direct comparison, explore [Fulmine.js vs Express on HttpArena](/#benchmarks) by throughput, p99 latency and memory, or jump to the [framework rankings](#framework-rankings).
+For a direct comparison, explore [Fulmine.js vs Express and Fastify on HttpArena](/#benchmarks) by throughput, p99 latency and memory, or jump to the [framework rankings](#framework-rankings).
 
 ## Routing and middleware in CI
 
