@@ -1,4 +1,5 @@
 ---
+title: WebSockets in an Express app
 description: Add native WebSocket routes to Fulmine.js with app.ws(), authenticate upgrades, manage connection state and integrate socket.io through uWebSockets.js.
 ---
 

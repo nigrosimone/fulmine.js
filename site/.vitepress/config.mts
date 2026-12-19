@@ -69,7 +69,12 @@ export default defineConfig({
         ["meta", { name: "theme-color", content: "#ff6b2c" }],
         ["meta", { property: "og:type", content: "website" }],
         ["meta", { property: "og:site_name", content: "Fulmine.js" }],
-        ["meta", { name: "twitter:card", content: "summary" }],
+        // drawn from site/og.html
+        ["meta", { property: "og:image", content: `${origin}/og.png` }],
+        ["meta", { property: "og:image:width", content: "1200" }],
+        ["meta", { property: "og:image:height", content: "630" }],
+        ["meta", { property: "og:image:alt", content: "Fulmine.js, the drop-in Express 5 replacement" }],
+        ["meta", { name: "twitter:card", content: "summary_large_image" }],
         // GoatCounter, the visit count with no cookies and nothing that names the visitor
         [
             "script",

@@ -1,4 +1,6 @@
 ---
+title: "Why Fulmine.js: a faster Express 5"
+titleTemplate: false
 description: Learn why Fulmine.js combines the Express 5 API with native uWebSockets.js routing, how compatibility is tested, and which trade-offs to consider.
 ---
 

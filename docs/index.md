@@ -27,7 +27,7 @@ const bestCut = Math.max(...realapps.projects.map((p) => Math.round((1 - p.day['
 <div class="fm-hero-copy">
 <a class="fm-baseline" href="#benchmarks"><span>{{ (baseline.fulmine.rps / baseline.express.rps).toFixed(2) }}×</span> Express throughput · HttpArena baseline <span aria-hidden="true">↓</span></a>
 <h1 id="hero-title">Same Express.<br><span>Faster engine.</span></h1>
-<p class="fm-intro">Fulmine.js runs your Express&nbsp;5 app on uWebSockets.js. Change one import and keep your routes and middleware.</p>
+<p class="fm-intro">Fulmine.js is a drop-in Express&nbsp;5 replacement for Node.js, built on uWebSockets.js. Change one import and keep your routes and middleware.</p>
 <div class="fm-actions">
 <a class="fm-button" href="/migrating">Get started <span aria-hidden="true">→</span></a>
 <CopyCommand command="npm install fulmine.js" />

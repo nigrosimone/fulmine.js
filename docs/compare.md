@@ -1,4 +1,5 @@
 ---
+title: "Express alternatives compared: Fastify, Hono, ultimate-express"
 description: Compare Fulmine.js with Express alternatives, Fastify, Hono and Elysia, including API compatibility, middleware support and migration trade-offs.
 ---
 

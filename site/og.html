@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- The link preview image. From the repository root:
+chrome --headless --window-size=1200,630 --hide-scrollbars --screenshot=docs/public/og.png site/og.html -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Fulmine.js link preview</title>
+        <style>
+            body {
+                margin: 0;
+                width: 1200px;
+                height: 630px;
+                box-sizing: border-box;
+                padding: 70px 80px;
+                background: #14110f;
+                color: #fff;
+                font-family: "Segoe UI", Arial, sans-serif;
+                position: relative;
+                overflow: hidden;
+            }
+            .name {
+                font-size: 44px;
+                font-weight: 600;
+            }
+            h1 {
+                margin: 70px 0 36px;
+                font-size: 92px;
+                line-height: 1.05;
+            }
+            h1 span {
+                color: #ff8a3c;
+            }
+            p {
+                margin: 0;
+                font-size: 36px;
+                line-height: 1.4;
+                color: #d8d0ca;
+            }
+            img {
+                position: absolute;
+                right: 10px;
+                top: 85px;
+                width: 460px;
+            }
+        </style>
+    </head>
+    <body>
+        <img src="../docs/public/logo-mark.svg" alt="" />
+        <div class="name">Fulmine.js</div>
+        <h1>Same Express.<br /><span>Faster engine.</span></h1>
+        <p>Drop-in Express 5 replacement<br />for Node.js, on uWebSockets.js</p>
+    </body>
+</html>

@@ -1,4 +1,5 @@
 ---
+title: Express 5 performance and benchmarks
 description: Explore Fulmine.js benchmarks against Express, how native routing reduces overhead, where gains are limited, and how to inspect and tune your routes.
 ---
 
