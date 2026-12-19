@@ -3,13 +3,14 @@ title: "Express alternatives compared: Fastify, Hono, ultimate-express"
 description: Compare Fulmine.js with Express alternatives, Fastify, Hono and Elysia, including API compatibility, middleware support and migration trade-offs.
 ---
 
-# Compared with the others
+# Express alternatives compared
 
-The question behind every comparison here is the same one: **can you drop it into an existing Express application?** Speed without that is a rewrite, and a rewrite has its own candidates.
+Can you keep your routes, middleware and tests? For an existing Express app, start with API
+compatibility, then [compare throughput, latency and memory](/#benchmarks).
 
 ## Express alternatives on uWebSockets.js
 
-|                     | Express API                   | Express 5 | Middleware ecosystem | Native µWS router            | Typed |
+| Framework           | Express API                   | Express 5 | Middleware ecosystem | Native µWS router            | Typed |
 | ------------------- | ----------------------------- | --------- | -------------------- | ---------------------------- | ----- |
 | **Fulmine.js**      | drop-in, tested byte for byte | yes, only | works, tested        | yes, plus compiled responses | yes   |
 | ultimate-express    | drop-in                       | Express 4 | works                | yes                          | no    |

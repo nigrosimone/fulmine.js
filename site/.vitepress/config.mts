@@ -85,6 +85,32 @@ export default defineConfig({
         // the default github themes paint comments too light for the contrast audit
         theme: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" },
         config(md) {
+            // Repeat column names next to their values when a narrow screen stacks the cells.
+            md.core.ruler.after("inline", "column-labels", ({ tokens }) => {
+                let columns: string[] = [];
+                let column = 0;
+                tokens.forEach((token, i) => {
+                    if (token.type === "table_open") columns = [];
+                    if (token.type === "tr_open") column = 0;
+                    if (token.type === "th_open") columns.push(tokens[i + 1].content.replaceAll("`", ""));
+                    if (token.type === "td_open") token.attrSet("data-label", columns[column++]);
+                });
+            });
+            // Leave the GitHub checklist intact and give each status an accessible name on the site.
+            const renderText = md.renderer.rules.text!;
+            const states = {
+                "✅": ["full", "Full support", "✓"],
+                "🚧": ["partial", "Partial support", "◐"],
+                "❌": ["none", "Not supported", "×"]
+            };
+            md.renderer.rules.text = (tokens, i, options, env, self) => {
+                const text = renderText(tokens, i, options, env, self);
+                if (env.relativePath !== "compatibility.md") return text;
+                return text.replace(/^(✅|🚧|❌) /u, (_, symbol: keyof typeof states) => {
+                    const [state, label, icon] = states[symbol];
+                    return `<span class="fm-support ${state}" role="img" aria-label="${label}">${icon}</span> `;
+                });
+            };
             const render =
                 md.renderer.rules.link_open ??
                 ((tokens, i, options, env, self) => self.renderToken(tokens, i, options));
@@ -120,25 +146,30 @@ export default defineConfig({
         ],
         sidebar: [
             {
-                text: "Start here",
+                text: "Getting started",
                 items: [
                     { text: "Why Fulmine", link: "/why" },
-                    { text: "How it's built", link: "/how-its-built" },
                     { text: "Migrating from Express", link: "/migrating" },
-                    { text: "Compared with the others", link: "/compare" },
+                    { text: "How it's built", link: "/how-its-built" }
+                ]
+            },
+            {
+                text: "Comparisons",
+                items: [
+                    { text: "Performance", link: "/performance" },
+                    { text: "Express alternatives", link: "/compare" },
                     { text: "Real applications", link: "/real-apps" }
                 ]
             },
             {
-                text: "Running it",
+                text: "Guides",
                 items: [
                     { text: "Deploying", link: "/deployment" },
-                    { text: "Performance", link: "/performance" },
                     { text: "Monitoring", link: "/monitoring" },
                     { text: "WebSockets", link: "/websockets" },
                     { text: "Raw µWS routes", link: "/uws-routes" },
                     { text: "NestJS", link: "/nest" },
-                    { text: "Bull Board, Parse, Keystone, Feathers", link: "/frameworks" }
+                    { text: "Framework integrations", link: "/frameworks" }
                 ]
             },
             {

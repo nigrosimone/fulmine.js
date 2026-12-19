@@ -1,0 +1,79 @@
+/* Keep the examples index as ordinary Markdown links in the repository. */
+.fm-examples .vp-doc h2 + ul {
+    container-type: inline-size;
+    list-style: none;
+    padding: 0;
+    border: 1px solid var(--fm-line);
+    border-radius: 14px;
+    background: var(--fm-paper);
+}
+
+.fm-examples .vp-doc li {
+    margin: 0;
+}
+
+.fm-examples .vp-doc li + li {
+    border-top: 1px solid var(--fm-line);
+}
+
+.fm-examples .vp-doc li a {
+    position: relative;
+    display: grid;
+    align-items: center;
+    gap: 5px 20px;
+    padding: 15px 38px 15px 18px;
+    color: var(--fm-muted);
+    font-size: 13px;
+    line-height: 1.55;
+    text-decoration: none;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+.fm-examples .vp-doc li:first-child a {
+    border-radius: 13px 13px 0 0;
+}
+
+.fm-examples .vp-doc li:last-child a {
+    border-radius: 0 0 13px 13px;
+}
+
+.fm-examples .vp-doc li strong {
+    color: var(--fm-ink);
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+.fm-examples .vp-doc li a code {
+    padding: 0;
+    color: var(--fm-muted);
+    background: none;
+    font-size: clamp(12px, 4cqi, 13px);
+}
+
+.fm-examples .vp-doc li a::after {
+    content: "";
+    position: absolute;
+    right: 18px;
+    top: calc(50% - 4px);
+    width: 8px;
+    height: 8px;
+    border: solid var(--fm-accent);
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+}
+
+.fm-examples .vp-doc li a:is(:hover, :focus-visible) {
+    background: var(--vp-c-brand-soft);
+}
+
+.fm-examples .vp-doc li a:is(:hover, :focus-visible) strong {
+    color: var(--fm-accent);
+}
+
+@container (min-width: 35rem) {
+    .fm-examples .vp-doc li a {
+        grid-template-columns: 2fr 3fr;
+        min-height: 66px;
+    }
+}

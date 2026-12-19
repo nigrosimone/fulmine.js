@@ -1,5 +1,6 @@
 ---
 title: Express 5 performance and benchmarks
+outline: [2, 3]
 description: Explore Fulmine.js benchmarks against Express, how native routing reduces overhead, where gains are limited, and how to inspect and tune your routes.
 ---
 
@@ -12,29 +13,42 @@ import ArenaChart from '../site/.vitepress/theme/ArenaChart.vue'
 
 # Performance
 
-For a direct comparison, explore [Fulmine.js vs Express and Fastify on HttpArena](/#benchmarks) by throughput, p99 latency and memory, or jump to the [framework rankings](#framework-rankings).
+Compare Fulmine.js with Express on the same runner. For p99 latency and memory, see the
+[HttpArena workloads](/#benchmarks). For other frameworks, jump to the [rankings](#framework-rankings).
 
 ## Routing and middleware in CI
 
-Our CI benchmarks measure throughput. Fulmine gains the most when routing takes up a large share of the work. For a service with a latency target or a memory limit, check those metrics separately.
+Each row divides Fulmine’s throughput by Express’s on Node 26. A value below 1× means Express
+served more requests per second. The table covers <!--speedup:period:text-->the last 40 CI runs on 5 CPU types, 27 October 2026 to 3 November 2026<!--/speedup-->.
 
-**Where it is clearly faster.** Routing and dispatch, request shapes with params and query strings, connection handling. The spreads below are over <!--speedup:period:text-->the last 40 CI runs on 5 CPU types, 27 October 2026 to 3 November 2026<!--/speedup-->, on Node 26: each run lands on the runner GitHub gives it, so a spread says as much about the runners as about the code. Plain routing lands at <!--speedup:plain:to-->1.1x to 2.9x<!--/speedup-->: hello-world <!--speedup:routing/hello-world:to-->1.1x to 1.4x<!--/speedup-->, an API endpoint with params and a query <!--speedup:routing/api-endpoint:to-->1.7x to 2.9x<!--/speedup-->, a query string <!--speedup:routing/query-string:to-->1.3x to 1.9x<!--/speedup-->. Other request shapes: five route shapes served by one process <!--speedup:routing/api-mixed:to-->1.4x to 2.3x<!--/speedup-->, nested routers <!--speedup:routing/nested-routers:to-->1.3x to 1.6x<!--/speedup-->, a urlencoded body <!--speedup:middlewares/body-urlencoded:to-->1.9x to 3.5x<!--/speedup-->, a thousand concurrent connections <!--speedup:connections/high-concurrency:to-->2.0x to 2.2x<!--/speedup-->. Route tables are where the native router shows: a thousand routes <!--speedup:routing/routes-1000:to-->7.5x to 13.6x<!--/speedup-->, with a parameter in every one of them <!--speedup:routing/routes-1000-params:to-->7.9x to 17.2x<!--/speedup-->, a parameterised route in a mounted router <!--speedup:routing/router-mounted-params:to-->4.1x to 8.0x<!--/speedup-->. Those routes go to µWS's own router instead of being scanned, so the gap grows with the table instead of shrinking. Even the chain of 100 middlewares, for a long time the one routing row that stayed even because its cost is calling application code a hundred times, sits at <!--speedup:routing/middlewares-100:to-->1.7x to 2.3x<!--/speedup--> after the per-request work of August 2026. The middleware that ships with Fulmine is its own code, measured against the packages Express uses: `express.static` <!--speedup:middlewares/express-static-small:to-->4.2x to 6.1x<!--/speedup--> on a 4 KiB file, where a small file comes from memory and is checked against the disk on every request, and <!--speedup:middlewares/express-static:to-->1.7x to 2.2x<!--/speedup--> on 250 KiB; a usual stack of helmet, cors, cookie-parser, `express.json()` and morgan <!--speedup:middlewares/realistic-stack:to-->1.6x to 2.4x<!--/speedup-->. The numbers are refreshed from CI with `npm run speedups --prefix site`.
-
-**Where it is a wash.** Any request whose cost is dominated by work both servers hand to the same library. A 512 KiB JSON body is `JSON.parse`, a gzipped response is zlib, a hashed upload is OpenSSL, a 5 MiB stream is memory bandwidth. On those the ratio is capped by arithmetic somewhere between 1.0x and 1.6x, depending on how much of the request is the shared work, and no amount of effort on either server moves it: `compression()` on a 76 KiB response lands at <!--speedup:middlewares/compression-file:to-->1.2x to 1.2x<!--/speedup-->. The benchmark labels those rows rather than quietly publishing them as if the two were equivalent.
-
-Two things worth knowing before comparing numbers with anyone:
-
-- **Node 24 moved the baseline.** Express got roughly 3x faster on the routing benchmarks between Node 22 and Node 24, while a µWS-based server barely moved, because the gain came from `node:http`. Any comparison published before mid-2026 overstates the current gap.
-- **Ratios are not portable across runs.** GitHub's runners vary enough that the same code measures 15k or 28k req/sec on the same row. Only compare figures produced in the same run.
-
-Every scenario, so none of them is picked: not one run, which a runner can move by half, but the
-median of <!--speedup:period:text-->the last 40 CI runs on 5 CPU types, 27 October 2026 to 3 November 2026<!--/speedup--> and the lowest
-and highest of them, Fulmine against Express on the same runner each time. A scenario added lately
-has fewer runs behind it, the last column says how many. Each run is also posted as a comment on its
-commit or pull request, and [`benchmark/README.md`](../benchmark/README.md) says how to run it
-yourself.
+The median gives each CPU type equal weight by taking the median of its run results first.
+The range shows the lowest and highest individual runs. Newer scenarios have fewer runs.
 
 <SpeedupTable />
+
+### Where throughput changes most
+
+Fulmine gains the most when routing takes up a large share of the work. The native µWS router
+matches a route directly, so the gap grows as the route table grows. The ranges below compare
+the slowest and fastest CPU medians for each scenario.
+
+- **Route tables.** A thousand routes measure <!--speedup:routing/routes-1000:to-->7.5x to 13.6x<!--/speedup-->, or <!--speedup:routing/routes-1000-params:to-->7.9x to 17.2x<!--/speedup--> with a parameter in every route. A parameterised route in a mounted router measures <!--speedup:routing/router-mounted-params:to-->4.1x to 8.0x<!--/speedup-->.
+- **Plain routing.** Results span <!--speedup:plain:to-->1.1x to 2.9x<!--/speedup-->. Hello world measures <!--speedup:routing/hello-world:to-->1.1x to 1.4x<!--/speedup-->, an API endpoint with parameters and a query <!--speedup:routing/api-endpoint:to-->1.7x to 2.9x<!--/speedup-->, and a query string alone <!--speedup:routing/query-string:to-->1.3x to 1.9x<!--/speedup-->.
+- **Request shapes.** Five routes in one process measure <!--speedup:routing/api-mixed:to-->1.4x to 2.3x<!--/speedup-->, nested routers <!--speedup:routing/nested-routers:to-->1.3x to 1.6x<!--/speedup-->, a URL-encoded body <!--speedup:middlewares/body-urlencoded:to-->1.9x to 3.5x<!--/speedup-->, and a thousand concurrent connections <!--speedup:connections/high-concurrency:to-->2.0x to 2.2x<!--/speedup-->.
+- **Middleware.** A chain of 100 middlewares measures <!--speedup:routing/middlewares-100:to-->1.7x to 2.3x<!--/speedup-->. A stack of helmet, cors, cookie-parser, `express.json()` and morgan measures <!--speedup:middlewares/realistic-stack:to-->1.6x to 2.4x<!--/speedup-->.
+- **Static files.** Fulmine’s `express.static` serves a 4 KiB file from memory and checks it against the disk on every request. It measures <!--speedup:middlewares/express-static-small:to-->4.2x to 6.1x<!--/speedup--> on that file and <!--speedup:middlewares/express-static:to-->1.7x to 2.2x<!--/speedup--> on a 250 KiB file.
+
+Shared work limits the gain. Both servers use `JSON.parse` for JSON, zlib for gzip and OpenSSL
+for hashing. A 5 MiB stream can hit the memory bandwidth limit. On a 76 KiB response,
+`compression()` measures <!--speedup:middlewares/compression-file:to-->1.2x to 1.2x<!--/speedup-->.
+
+### Reading the results
+
+- **Compare within a run.** The same code can serve 15k or 28k requests per second depending on which runner GitHub assigns. Every ratio here compares both frameworks on the same machine.
+- **Check the Node version.** Express got roughly 3× faster on routing between Node 22 and 24 thanks to changes in `node:http`. Servers using µWS saw little change. Older results can overstate the current gap.
+
+CI posts each run on its commit or pull request. See the [benchmark instructions](../benchmark/README.md)
+to run it locally. Refresh the figures with `npm run speedups --prefix site`.
 
 ## Public benchmarks
 

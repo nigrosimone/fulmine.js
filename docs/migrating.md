@@ -6,24 +6,29 @@ description: Migrate an Express app to Fulmine.js, verify your environment and u
 
 # Migrating to Fulmine.js
 
-In a lot of cases, replacing `require("express")` with `require("fulmine.js")` is the whole migration. `npx fulmine.js migrate` does that across a project:
+Most Express 5 apps can keep their routes and middleware. Install Fulmine.js and change the
+import in your entry file, or use the CLI to update a whole project.
 
 ```sh
-npx fulmine.js migrate [dir]       # defaults to the current directory
-npx fulmine.js migrate --dry-run   # say what it would rewrite and rewrite nothing
-npx fulmine.js differences         # print the list of differences and change nothing
+npm install fulmine.js
 ```
 
-It also names the middlewares it found that have a faster one built in here, `compression`,
-`body-parser` and `serve-static`, and leaves them to you: the replacement is reached through the
-`express` import, and no rewrite can know that it is in scope where they are required.
+```js
+const express = require("express"); // [!code --]
+const express = require("fulmine.js"); // [!code ++]
+```
 
-`npx fulmine.js verify` is the question that comes before all of that: whether this machine, and the
-image this will be deployed in, can run it at all. There is a µWebSockets.js binary underneath, and
-a binary is built per platform, per architecture and per node ABI, and linked against glibc. An
-Alpine base, a node version the pinned build has no binary for, a `FROM node:20-alpine` written
-years ago: each one fails at require time, in a container, with a message about a missing module.
-This says so in thirty seconds, and exits non-zero when something would stop the start.
+## Check your environment
+
+Run the check on your development machine and in the image you plan to deploy.
+
+```sh
+npx fulmine.js verify
+```
+
+The µWebSockets.js binary must match the platform, architecture and Node ABI. Linux builds
+require glibc. The check exits with a non-zero status if it finds a blocker, such as an Alpine
+base image or a Node version without a matching binary.
 
 ```text
   ok    Node 22.15.0
@@ -34,6 +39,25 @@ This says so in thirty seconds, and exits non-zero when something would stop the
   note  socket.io needs a different API here
         attach it with io.attachApp(app.uwsApp), not io.attach(server)
 ```
+
+## Migrate a project
+
+Preview the edits and review the [differences from Express](./differences.md) before applying them.
+
+```sh
+npx fulmine.js migrate --dry-run
+npx fulmine.js differences
+```
+
+Run the migration in the project directory or pass a directory as the final argument.
+
+```sh
+npx fulmine.js migrate
+```
+
+The CLI reports uses of `compression`, `body-parser` and `serve-static`. It leaves those imports
+alone because it cannot know whether the Express import is in scope at each call site.
+You can switch to Fulmine’s built-in middleware separately.
 
 ## Angular SSR
 
@@ -122,6 +146,10 @@ Four differences do not throw, so look for them before the tests do:
   Express. Pass them if you relied on them.
 - **`res.header(name, value)` twice** sends both values in hyper-express, the second replaces the first
   in Express. Use `res.append()` to keep both.
+
+<!-- Keep the GitHub fragment used in frameworks.md. VitePress inserts a hyphen for the apostrophe. -->
+
+<a id="when-express-is-somebody-elses-dependency"></a>
 
 ## When Express is somebody else's dependency
 

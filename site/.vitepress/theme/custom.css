@@ -718,12 +718,6 @@
     color: var(--fm-muted);
 }
 
-.fm-speedups td:not(:first-child),
-.fm-speedups thead th:not(:first-child) {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
 /* Shared by the real-world CPU charts and the public rankings in the docs. */
 .fm-arena {
     margin: 0;

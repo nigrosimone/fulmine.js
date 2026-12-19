@@ -4,7 +4,8 @@ description: Check Fulmine.js support for the Express 5 API, middleware and fram
 
 # Compatibility with Express 5
 
-In general, basically all features and options are supported. Use the [Express 5.x documentation](https://expressjs.com/en/5x/api.html) for API reference. Anything Express 5 removed is removed here too, so the list below covers only where this differs from Express 5 itself.
+Use the [Express 5 API reference](https://expressjs.com/en/5x/api.html) alongside this checklist.
+It covers the Express 5 features, middleware and frameworks tested with Fulmine.js.
 
 ✅ - Full support (all features and options are supported)  
 🚧 - Partial support (some options are not supported)  
@@ -17,11 +18,11 @@ In general, basically all features and options are supported. Use the [Express 5
 - ✅ express.json()
 - ✅ express.urlencoded()
 - ✅ express.static()
--   - ✅ options.index, options.redirect, options.fallthrough, options.extensions
--   - ✅ options.dotfiles, plus `"ignore_files"`, which is Fulmine's own: it hides a dotfile that is the last segment while letting a dotted directory through
--   - ✅ options.setHeaders, options.headers
--   - ✅ options.etag, options.lastModified, options.maxAge, options.immutable, options.cacheControl, options.acceptRanges
--   - ✅ options.preCompressed, Fulmine's own: serve the `.br` or `.gz` twin on disk, described under [Performance tips](./performance.md#performance-tips)
+    - ✅ options.index, options.redirect, options.fallthrough, options.extensions
+    - ✅ options.dotfiles, plus `"ignore_files"`, which is Fulmine's own: it hides a dotfile that is the last segment while letting a dotted directory through
+    - ✅ options.setHeaders, options.headers
+    - ✅ options.etag, options.lastModified, options.maxAge, options.immutable, options.cacheControl, options.acceptRanges
+    - ✅ options.preCompressed, Fulmine's own: serve the `.br` or `.gz` twin on disk, described under [Performance tips](./performance.md#performance-tips)
 - ✅ express.text()
 - ✅ express.raw()
 - ✅ express.multipart(). Fulmine's own, since Express has none: the options of the other body parsers, with `req.body` and `req.files` as [multer](https://npmjs.com/package/multer) leaves them with `memoryStorage()` and `.any()`. The body stays in memory and `limit` covers all of it, 100kb by default as for the others. A repeated text field is an array, a name like `a[b]` is not expanded, and a filename is read as UTF-8 and cut to its last segment.
@@ -166,20 +167,20 @@ Fulmine adds ten of its own:
 - ✅ res.render()
 - ✅ res.send()
 - ✅ res.sendFile()
--   - ✅ options.maxAge
--   - ✅ options.root
--   - ✅ options.lastModified
--   - ✅ options.headers
--   - ✅ options.dotfiles
--   - ✅ options.acceptRanges
--   - ✅ options.cacheControl
--   - ✅ options.immutable
--   - ✅ Range header
--   - ✅ Setting ETag header
--   - ✅ If-Match header
--   - ✅ If-Modified-Since header
--   - ✅ If-Unmodified-Since header
--   - ✅ If-Range header
+    - ✅ options.maxAge
+    - ✅ options.root
+    - ✅ options.lastModified
+    - ✅ options.headers
+    - ✅ options.dotfiles
+    - ✅ options.acceptRanges
+    - ✅ options.cacheControl
+    - ✅ options.immutable
+    - ✅ Range header
+    - ✅ Setting ETag header
+    - ✅ If-Match header
+    - ✅ If-Modified-Since header
+    - ✅ If-Unmodified-Since header
+    - ✅ If-Range header
 - ✅ res.sendStatus()
 - ✅ res.header(), res.setHeader(), res.set()
 - ✅ res.status()

@@ -1,0 +1,484 @@
+/* VitePress also uses .vp-doc for the code sample on the home page.
+   Keep the reading layout scoped to documentation. */
+.VPSidebar {
+    border-right: 1px solid var(--fm-line);
+}
+
+.VPSidebar .group + .group {
+    border: 0;
+    padding-top: 0;
+}
+
+.VPSidebar .VPSidebarItem.level-0 {
+    padding-bottom: 16px;
+}
+
+.VPSidebar .level-0 > .item > .text,
+.VPDocAsideOutline .outline-title {
+    color: var(--fm-muted);
+    font: 600 11px/32px var(--vp-font-family-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.VPSidebar .level-1 > .item > .link {
+    margin-inline: -12px;
+    padding: 1px 12px;
+    border-radius: 7px;
+}
+
+.VPSidebar .level-1 .link:hover {
+    background: var(--fm-track);
+}
+
+.VPSidebar .level-1.is-active .link {
+    background: var(--vp-c-brand-soft);
+    box-shadow: inset 2px 0 var(--fm-accent);
+}
+
+.VPSidebar .level-1.is-active .link .text {
+    color: var(--fm-accent);
+    font-weight: 600;
+}
+
+.VPDocAsideOutline .outline-link {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 20px;
+    padding-block: 6px;
+    font-size: 13px;
+}
+
+.VPDocAsideOutline .outline-link:is(:hover, .active) {
+    color: var(--fm-accent);
+}
+
+@media (min-width: 960px) {
+    .VPDoc.has-sidebar.has-aside .content-container {
+        max-width: 736px;
+    }
+    .VPSidebar .group:first-of-type {
+        padding-top: 22px;
+    }
+}
+
+@media (min-width: 1280px) {
+    .VPDoc.has-aside .content {
+        padding-inline: 24px;
+    }
+    .VPDoc.has-aside .aside {
+        padding-left: 16px;
+        max-width: 240px;
+    }
+}
+
+.VPDoc .content-container {
+    --fm-prose: color-mix(in srgb, var(--fm-ink) 76%, var(--fm-muted));
+    --vp-code-color: var(--fm-ink);
+    --vp-code-bg: var(--fm-track);
+    --vp-code-block-bg: var(--fm-paper);
+    color: var(--fm-prose);
+    overflow-wrap: anywhere;
+}
+
+.VPDoc :is(a, button, select, pre):focus-visible,
+.VPSidebar .link:focus-visible {
+    outline: 2px solid var(--fm-accent);
+    outline-offset: 3px;
+}
+
+.fm-doc-header,
+.fm-source-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.fm-doc-header {
+    position: relative;
+    isolation: isolate;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.fm-doc-header::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    inset: -32px 0 -90px;
+    background-image:
+        linear-gradient(to right, var(--fm-grid) 1px, transparent 1px),
+        linear-gradient(var(--fm-grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(ellipse 54% 66% at 73% 40%, black, transparent);
+}
+
+.fm-source-link {
+    padding-block: 5px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--fm-muted);
+}
+
+.fm-source-link .vpi-social-github {
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.fm-source-link:hover {
+    color: var(--fm-ink);
+}
+
+.VPDoc .vp-doc :is(h1, h2, h3, h4, strong) {
+    color: var(--fm-ink);
+}
+
+.VPDoc .vp-doc :is(h1, h2, h3) {
+    text-wrap: balance;
+    line-height: 1.18;
+    font-weight: 660;
+    letter-spacing: -0.035em;
+}
+
+.VPDoc .vp-doc h1 {
+    font-size: clamp(32px, 4.7vw, 46px);
+    letter-spacing: -0.048em;
+    font-weight: 710;
+}
+
+.VPDoc .vp-doc h1 + p {
+    margin-block: 18px 26px;
+    font-size: clamp(17px, 1.5vw, 18px);
+    line-height: 1.65;
+    color: var(--fm-muted);
+    text-wrap: pretty;
+}
+
+.VPDoc .vp-doc h2 {
+    margin: 40px 0 16px;
+    padding-top: 30px;
+    font-size: clamp(24px, 3vw, 29px);
+}
+
+.VPDoc .vp-doc h2 .header-anchor {
+    top: 30px;
+}
+
+.VPDoc .vp-doc h3 {
+    font-size: 21px;
+}
+
+.VPDoc .vp-doc a:not(.header-anchor) {
+    text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+    text-underline-offset: 0.2em;
+}
+
+.VPDoc .vp-doc :not(pre, [scope="row"]) > code {
+    padding: 0.12em 0.34em;
+    border-radius: 5px;
+    font-size: 0.87em;
+}
+
+.VPDoc .vp-doc li::marker {
+    color: var(--fm-accent);
+}
+
+.VPDoc .vp-doc li:not(.fm-arena-rows li) {
+    line-height: 1.7;
+}
+
+/* Give the copy action its own row so it never covers a command. */
+.VPDoc .vp-doc div[class*="language-"] {
+    margin: 22px 0;
+    border: 1px solid var(--fm-line);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.VPDoc .vp-doc [class*="language-"] > button.copy + span.lang {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 42px;
+    padding: 0 18px;
+    background: var(--fm-surface);
+    border-bottom: 1px solid var(--fm-line);
+    opacity: 1;
+    font: 500 13px var(--vp-font-family-mono);
+}
+
+.VPDoc .lang::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--fm-accent);
+}
+
+.VPDoc .vp-doc [class*="language-"] > button.copy {
+    top: 1px;
+    right: 3px;
+    opacity: 1;
+    background-size: 17px;
+    background-color: transparent;
+    border-color: transparent;
+}
+
+.VPDoc .vp-doc [class*="language-"] > button.copy:focus-visible,
+.VPDoc .vp-doc pre:focus-visible {
+    outline-offset: -3px;
+}
+
+.VPDoc .vp-doc [class*="language-"] pre {
+    padding-block: 16px;
+}
+
+.VPDoc .vp-doc [class*="language-"] code {
+    padding-inline: 18px;
+    font-size: 13.5px;
+    line-height: 1.72;
+}
+
+.VPDoc .vp-doc [class*="language-"] code .diff {
+    margin-inline: -18px;
+    padding-inline: 24px;
+    width: calc(100% + 36px);
+    opacity: 1;
+}
+
+.VPDoc .vp-doc [class*="language-"] code .diff::before {
+    left: 7px;
+}
+
+/* Preserve alignment in text diagrams. Source code can wrap to the available column. */
+.VPDoc .vp-doc div[class*="language-"]:not(.language-text) code {
+    width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+    .VPDoc .vp-doc [class*="language-"] code {
+        font-size: 13px;
+        padding-inline: 14px;
+    }
+    .VPDoc .vp-doc [class*="language-"] code .diff {
+        margin-inline: -14px;
+        width: calc(100% + 28px);
+    }
+    .VPDoc .vp-doc .header-anchor {
+        margin-left: -0.65em;
+        font-size: 0.85em;
+    }
+}
+
+/* Markdown and data-backed tables share the same column rhythm. */
+.VPDoc .vp-doc {
+    container: article / inline-size;
+}
+
+.VPDoc .vp-doc table:not(.fm-speedups) {
+    display: table;
+    width: 100%;
+    margin: 24px 0;
+    border: 1px solid var(--fm-line);
+    border-radius: 12px;
+    overflow: hidden;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--fm-paper);
+    font-variant-numeric: tabular-nums;
+}
+
+.VPDoc .vp-doc table:not(.fm-speedups) tr {
+    background: transparent;
+}
+
+.VPDoc .vp-doc table:not(.fm-speedups) :is(td, th) {
+    padding: 12px 14px;
+    border: 0;
+    line-height: 1.55;
+    overflow-wrap: normal;
+}
+
+.VPDoc .vp-doc table:not(.fm-speedups) tbody :is(td, th) {
+    border-top: 1px solid var(--fm-line);
+}
+
+.VPDoc .vp-doc table:not(.fm-speedups) th {
+    font-size: 13px;
+    background-color: var(--fm-surface);
+}
+
+.VPDoc .vp-doc table:not(.fm-speedups) tbody tr:hover {
+    background: var(--vp-c-brand-soft);
+}
+
+/* Retain column headers for assistive technology while showing the labels on each row. */
+@container article (max-width: 639px) {
+    .VPDoc .vp-doc table:not(.fm-speedups) thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+    .VPDoc .vp-doc table:not(.fm-speedups) :is(tbody, tr, td, th) {
+        display: block;
+        overflow-wrap: anywhere;
+    }
+    .VPDoc .vp-doc table:not(.fm-speedups) tbody td {
+        padding-block: 4px;
+        border: 0;
+    }
+    .VPDoc .vp-doc table:not(.fm-speedups) tbody td:first-child {
+        padding-top: 14px;
+        color: var(--fm-ink);
+        font-weight: 650;
+    }
+    .VPDoc .vp-doc table:not(.fm-speedups) tbody td:last-child {
+        padding-bottom: 14px;
+    }
+    .VPDoc .vp-doc table:not(.fm-speedups) tbody tr + tr {
+        border-top: 1px solid var(--fm-line);
+    }
+    .VPDoc tr:has(td:nth-child(3)) td[data-label]:not(:first-child) {
+        display: grid;
+        grid-template-columns: 2fr 3fr;
+        gap: 12px;
+    }
+    .VPDoc td[data-label]:not(:first-child)::before,
+    .VPDoc td[data-label]:first-child:nth-last-child(2)::before {
+        content: attr(data-label) / "";
+        display: block;
+        color: var(--fm-muted);
+        font-size: 13px;
+        font-weight: 500;
+    }
+}
+
+.VPDoc .fm-arena {
+    padding: 20px;
+    background: var(--fm-paper);
+    border: 1px solid var(--fm-line);
+    border-radius: 14px;
+}
+
+.VPDoc .fm-arena-rows li:hover {
+    background-color: var(--fm-track);
+}
+
+.VPDoc .fm-arena-rows {
+    scrollbar-color: var(--fm-express) var(--fm-track);
+}
+
+.VPDoc .fm-arena .fm-realapps-title {
+    margin: 0 0 10px;
+}
+
+.VPDoc .fm-arena .fm-arena-rows li {
+    margin: 0;
+}
+
+.fm-support {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin-right: 4px;
+    vertical-align: 1px;
+    border-radius: 50%;
+    font: 700 13px/1 var(--vp-font-family-base);
+    color: var(--vp-c-green-1);
+    background: var(--vp-c-green-soft);
+}
+
+.fm-support.partial {
+    color: var(--fm-accent);
+    background: var(--vp-c-brand-soft);
+}
+
+.fm-support.none {
+    color: var(--vp-c-red-1);
+    background: var(--vp-c-red-soft);
+}
+
+.VPDoc .vp-doc ul:has(> li > .fm-support) {
+    padding-left: 0;
+    list-style: none;
+}
+
+.VPDoc .vp-doc li:has(> .fm-support) {
+    padding-left: 26px;
+    text-indent: -26px;
+}
+
+.VPDoc .vp-doc li .fm-support {
+    text-indent: 0;
+}
+
+.VPDocFooter .pager-link {
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: var(--fm-paper);
+}
+
+.VPDocFooter .pager-link .title {
+    margin-top: 5px;
+    color: var(--fm-ink);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.VPDocFooter .pager-link.prev .desc::before {
+    content: "← ";
+    color: var(--fm-accent);
+}
+
+.VPDocFooter .pager-link.next .desc::after {
+    content: " →";
+    color: var(--fm-accent);
+}
+
+@media (max-width: 639px) {
+    .VPDoc .fm-arena {
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+    .VPDoc .fm-arena .fm-arena-rows li {
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        gap: 5px 10px;
+        padding-block: 12px;
+    }
+    .VPDoc .fm-arena .fm-arena-track {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+    .VPDoc .fm-arena .fm-arena-track span {
+        height: 6px;
+    }
+    .VPDoc .fm-arena .fm-arena-rank:empty {
+        display: none;
+    }
+    .VPDoc .fm-arena .fm-arena-rank:empty + .fm-arena-name {
+        grid-column: 1 / 3;
+    }
+}
+
+@media (max-width: 479px) {
+    .VPDoc.has-sidebar {
+        padding-inline: 18px;
+    }
+    .fm-doc-header {
+        flex-wrap: wrap;
+    }
+    .fm-doc-header .fm-eyebrow {
+        font-size: 11px;
+    }
+    .fm-source-link {
+        font-size: 12px;
+    }
+}

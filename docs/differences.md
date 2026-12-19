@@ -8,12 +8,20 @@ What the two servers answer on the wire, probed from outside, malformed input an
 attempts included: [fulmine.js on http-probe.com](https://www.http-probe.com/servers/fulmine-js.html)
 against [express](https://www.http-probe.com/servers/express.html).
 
+## Server and headers
+
 - `app.listen()` returns the app rather than a separate server object, and the app answers as an `http.Server`: `app instanceof http.Server` is true, which is what the graceful shutdown wrappers and the connection trackers look for. There is still no node server underneath, the socket belongs to µWS, so what is answered is the surface and not the plumbing. There: `close()`, `address()`, `listening`, `getConnections()`, `ref()`, `unref()`, `setTimeout()` and the `keepAliveTimeout` family. Not there: nothing emits `connection` or `upgrade`, `request` only while node:http's server channels have subscribers ([Monitoring](./monitoring.md)), `getConnections()` counts the requests in flight rather than sockets, and the timeouts belong to µWS, which closes an idle HTTP connection after 10 seconds and has no option to change it. Anything that wants to serve its own protocol on the socket, socket.io being the usual case, still wants `app.uwsApp`. Runnable: [`examples/graceful-shutdown.js`](../examples/graceful-shutdown.js).
 - `x-powered-by` is disabled by default. Express sends `X-Powered-By: Express` unless you turn it off; Fulmine does not send it unless you turn it on with `app.set("x-powered-by", true)`. The header only tells anyone asking which framework is running.
 - **Header names go out in lowercase.** `res.set("X-Custom", "a")` writes `x-custom: a`, on `app.listen()` and on `http.createServer(app)` alike, and `res.getRawHeaderNames()` returns them lowercased too. The order is not Express's either: `Date` and `Content-Length` come last, written by µWS. Header names are case insensitive and the order of different headers means nothing, so a client sees no difference; a test that compares the raw text of the head does.
 - **`Keep-Alive` says `timeout=10`, not `timeout=5`.** It is µWS's idle timeout for HTTP, fixed in its C++, where node's default `keepAliveTimeout` is 5 seconds. Through `http.createServer(app)` node writes its own pair, so there it is `timeout=5` as on Express.
+
+## Query strings and request bodies
+
 - **`req.query` is not an `Object.create(null)`.** As on Express nothing of `Object.prototype` is reachable from it, so `req.query.toString` is `undefined` and `?__proto__=x` is a plain key, and it prints the same in `console.log`. But `Object.getPrototypeOf(req.query)` is an empty null-prototype object and not `null`, so `_.isPlainObject(req.query)` is `false`. V8 keeps such an object's properties fast where `Object.create(null)` starts in dictionary mode, and a `for...in` over the query is about 3x cheaper. The same goes for `req.body` from `express.urlencoded()`. zod, joi, yup, ajv, typebox, valibot, express-validator, celebrate, express-mongo-sanitize and hpp answer the same either way.
 - request body is only read for POST, PUT, PATCH and QUERY requests by default. You can add additional methods by setting `body methods` to array with uppercased methods.
+
+## Connection handling and errors
+
 - **A request whose framing cannot be trusted is refused by hanging up, with no answer at all.** Node's parser refuses each of these with a `400` and Fulmine refuses the same ones: a repeated `Content-Length`; one that is not a plain count of bytes, an empty value or a count past `Number.MAX_SAFE_INTEGER` included; a `Transfer-Encoding` whose last coding is not `chunked`; and a method nobody defines, which includes a lowercase one, since methods are case sensitive. µWS accepts all of them. It frames the request on the first length, or on no body at all, and it takes any token as a method, so `{"a":1}GET /path HTTP/1.1` is a request line to it. What the client sent as a body is then read as the next request on the connection: that is request smuggling, and a proxy in front disagreeing about the framing is all it takes. The answer differs from Express because it cannot be helped. µWS only skips the request it has already queued when the response is closed rather than completed, and writing the `400` completes it, so the choice is between telling the client and stopping the smuggled request. Nothing well behaved sends any of these.
 - **An error after the response was ended leaves the connection open.** Express's final handler
   destroys the socket whenever an error reaches it after the head, even when the response was
@@ -36,7 +44,10 @@ against [express](https://www.http-probe.com/servers/express.html).
   calls nobody.
 - **A compiled route answers `connection: keep-alive` to a client that sent `Connection: close`.** A handler simple enough to be read at registration time is answered by µWS from a response written once at `listen()`, and that response cannot read the request. The socket still closes, so what is wrong is the header and not the transport. A response that would carry a validator is never compiled, so conditional requests behave as on Express, with one exception: `If-None-Match: *` on a GET needs no validator, and a compiled `send()`, `json()` or `sendStatus()` answers it with the full response where Express answers 304. `app.set("declarative responses", false)` turns compiling off.
 - **Informational responses go nowhere.** `res.writeEarlyHints()`, `res.writeContinue()` and `res.writeProcessing()` are all there, take what node's take and throw what node's throw once the head has gone out, but nothing reaches the wire: µWebSockets.js has no API for a `1xx`. They exist so that code written for Express keeps running rather than dying on "is not a function", which is the only thing a drop-in can honestly promise here. `res.addTrailers()` is the same story, and `res.setTimeout()` and `req.setTimeout()` register the listener without changing anything, since µWS runs its own idle timeout, a fixed 10 seconds.
-- For HTTPS, instead of doing this:
+
+## HTTPS and HTTP/2
+
+An Express app can pass its TLS configuration to Node’s `https.createServer()`.
 
 ```js
 const https = require("https");
@@ -57,7 +68,7 @@ https
     });
 ```
 
-You have to pass `uwsOptions` to the `express()` constructor:
+To serve HTTPS through µWS, pass `uwsOptions` to the `express()` constructor.
 
 ```js
 const express = require("fulmine.js");
@@ -79,6 +90,9 @@ Runnable: [`examples/https.js`](../examples/https.js).
 
 - This also applies to non-SSL HTTP too. Use `app.listen()` rather than creating a server by hand. `http.createServer(app)` does work, because the app is a request listener like Express's and answers node's requests through a shim, which is what lets `supertest`, `vhost` and anything else that calls an app keep working. But it serves those requests through `node:http` rather than through µWS: on the hello world of fastify/benchmarks that is about 1.5x Express, against 4.6x through `app.listen()` ([the numbers](./compare.md#express-on-bun)). It is there for compatibility, not for speed.
 - **HTTP/2 works, Express crashes there.** `http2.createSecureServer(options, app)` serves the app through the same shim, see [node:http2](./examples/node-http.md#http-2). It is node's HTTP/2, not µWS, which has none.
+
+## Runtime requirements and limits
+
 - **Node 22, 24 and 26, not every version above 22.** µWebSockets.js ships one prebuilt binary per Node ABI and skips the odd lines, so Node 23 and 25 have no binary to load and fail at `require`. `npx fulmine.js verify` says which binary this machine wants and whether it is there. The odd/even model ends with Node 26, so the gap closes on its own.
 - Node.JS max header size is 16384 bytes, while uWebSockets by default is 4096 bytes, so if you need longer headers set the env variable `UWS_HTTP_MAX_HEADERS_SIZE` to max byte count you need.
 - uWebSockets drops a request whose body arrives slower than 16KB/s, and the timeout is not reachable from JavaScript, while Node.JS waits as long as the client needs. Uploads over very slow connections can therefore fail here and succeed on Express. A body stalled for 5 seconds still completes; one stalled for 12 seconds gets its socket reset at around 11.8 seconds.

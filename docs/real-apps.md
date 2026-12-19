@@ -17,11 +17,10 @@ const agree = Math.max(1, Math.ceil(Math.max(...data.projects.flatMap((p) => Obj
 
 # Real applications
 
-A hello world says little about an application with a database, twenty middlewares and a session
-check on every request. So Fulmine was put in place of Express in real open source projects, with no
-change to their code, and asked two things: do their own tests still pass, and how much CPU do their
-own endpoints take. Everything, scripts and raw results, is in
-[fulmine-compat](https://github.com/nigrosimone/fulmine-compat).
+We swapped Express for Fulmine in Actual Budget, LibreChat and n8n. We ran each project's own
+tests and measured CPU use on the endpoints that Actual Budget and LibreChat call every day.
+
+The [fulmine-compat repository](https://github.com/nigrosimone/fulmine-compat) contains the scripts and raw results.
 
 ## Their tests
 
@@ -53,7 +52,12 @@ The same requests their web client sends, one by one, CPU per request against Ex
 <thead><tr><th>endpoint</th><th>what it is</th><th>no change</th><th>best setup</th></tr></thead>
 <tbody v-for="p in data.projects" :key="p.name">
 <tr><th colspan="4">{{ p.title }}</th></tr>
-<tr v-for="e in p.endpoints" :key="e.name"><td><code>{{ e.name }}</code></td><td>{{ e.what }}</td><td>{{ ratio(e.plain) }}</td><td>{{ ratio(e.patch) }}</td></tr>
+<tr v-for="e in p.endpoints" :key="e.name">
+<td><code>{{ e.name }}</code></td>
+<td data-label="Request">{{ e.what }}</td>
+<td data-label="No change">{{ ratio(e.plain) }}</td>
+<td data-label="Best setup">{{ ratio(e.patch) }}</td>
+</tr>
 </tbody>
 </table>
 
@@ -69,19 +73,25 @@ build step that writes the brotli and gzip files.
 
 ## What it is worth
 
-These servers are light, so it depends on scale. With a million active users a day, on
-{{ data.prices.cloud }} with a task of 1 vCPU and {{ data.prices.taskGb }} GB per process at
-{{ Math.round(data.prices.utilization * 100) }}% CPU and ${{ data.prices.egressGb }} per GB out:
+These annual estimates assume a million active users a day on {{ data.prices.cloud }}.
+Each process uses 1 vCPU and {{ data.prices.taskGb }} GB at {{ Math.round(data.prices.utilization * 100) }}% CPU
+utilization. Outbound traffic costs ${{ data.prices.egressGb }} per GB.
 
 <table>
 <thead><tr><th>a year</th><th>Express</th><th>Fulmine, no change</th><th>Fulmine, best setup</th></tr></thead>
 <tbody>
-<tr v-for="p in data.projects" :key="p.name"><td>{{ p.title }}</td><td>{{ usd(p.year.express.total) }}</td><td>{{ usd(p.year.fulmine.total) }}</td><td>{{ usd(p.year['fulmine + patch'].total) }}, -{{ lessTotal(p) }}%</td></tr>
+<tr v-for="p in data.projects" :key="p.name">
+<td>{{ p.title }}</td>
+<td data-label="Express">{{ usd(p.year.express.total) }}</td>
+<td data-label="Fulmine, no change">{{ usd(p.year.fulmine.total) }}</td>
+<td data-label="Fulmine, best setup">{{ usd(p.year['fulmine + patch'].total) }}, -{{ lessTotal(p) }}%</td>
+</tr>
 </tbody>
 </table>
 
-Compute is a small part of that bill and outbound traffic the large one. Without a change Fulmine
-takes {{ less('actual', 'fulmine') }}% of the compute on Actual and {{ less('librechat', 'fulmine') }}% on LibreChat, which barely shows in the total. With the
+Outbound traffic accounts for most of the bill. With the original application code, Fulmine uses
+{{ less('actual', 'fulmine') }}% less CPU on Actual Budget and {{ less('librechat', 'fulmine') }}% less CPU on LibreChat.
+Those savings barely affect the total. With the
 best setup most of the saving is the web app going out compressed, which Express can also do through
 a plugin: what Fulmine adds is one option, and less CPU per file. A single small instance sees no
 difference on the invoice, it pays its minimum either way.
