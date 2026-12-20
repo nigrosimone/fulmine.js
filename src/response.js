@@ -99,6 +99,8 @@ const MAX_MAXAGE = 60 * 60 * 24 * 365 * 1000;
 
 // what send takes as a range request, checked on the header's text before parsing
 const BYTES_RANGE = /^ *bytes=/;
+// and how it is parsed, overlapping ranges made one
+const RANGE_OPTIONS = { combine: true };
 
 // node's test for a Transfer-Encoding that means chunked framing
 const CHUNKED_VALUE = /(?:^|\W)chunked(?:$|\W)/i;
@@ -1320,7 +1322,7 @@ module.exports = class Response extends LazyWritable {
             const rangeHeader = this.req._foldedHeader("range");
             if (rangeHeader !== undefined && BYTES_RANGE.test(rangeHeader)) {
                 let ranges = /** @type {ReturnType<typeof import("range-parser")>} */ (
-                    this.req.range(len, { combine: true })
+                    this.req.range(len, RANGE_OPTIONS)
                 );
 
                 // if-range
