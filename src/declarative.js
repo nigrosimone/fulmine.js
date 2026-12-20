@@ -53,6 +53,27 @@ const VALIDATOR_HEADERS = new Set(["etag", "last-modified"]);
 // the statuses the ordinary path answers with no body
 const BODILESS_STATUSES = new Set([204, 205, 304]);
 
+// a handler with one of these is not compiled
+const REFUSED_KEYWORDS = new Set([
+    "throw",
+    "new",
+    "await",
+    "try",
+    "catch",
+    "finally",
+    "if",
+    "else",
+    "switch",
+    "case",
+    "default",
+    "for",
+    "while",
+    "do",
+    "var",
+    "let",
+    "const"
+]);
+
 // only one of the three that write a body may appear
 const bodyMethods = new Set(["send", "json", "end"]);
 // nothing a handler does after one of these is observable
@@ -509,29 +530,7 @@ function readHandler(cb) {
     /** @type {any[]} loose because acorn's Token type leaves out value */
     const tokens = [...acorn().tokenizer(code, { ecmaVersion: "latest" })];
 
-    if (
-        tokens.some((token) =>
-            [
-                "throw",
-                "new",
-                "await",
-                "try",
-                "catch",
-                "finally",
-                "if",
-                "else",
-                "switch",
-                "case",
-                "default",
-                "for",
-                "while",
-                "do",
-                "var",
-                "let",
-                "const"
-            ].includes(token.value)
-        )
-    ) {
+    if (tokens.some((token) => REFUSED_KEYWORDS.has(token.value))) {
         return null;
     }
 
