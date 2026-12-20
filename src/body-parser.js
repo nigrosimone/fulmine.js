@@ -996,7 +996,7 @@ const json = createBodyParser(
             }
             // the code already read, past the end it is NaN; the string only for the message
             if (code !== 0x7b && code !== 0x5b) {
-                const first = at < text.length ? text[at] : undefined;
+                const first = text[at];
                 // a SyntaxError, as body-parser builds it
                 return next(
                     asBodyError(new SyntaxError(strictSyntaxMessage(text, first)), 400, "entity.parse.failed", {
