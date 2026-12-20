@@ -257,7 +257,6 @@ function makeUpgradeHandler(app, path, behavior) {
 function registerWebSocketRoutes(app) {
     for (const route of collectRoutes(app)) {
         const uwsBehavior = { ...route.behavior };
-        delete uwsBehavior.upgrade;
         // bound to the owner's classes, so a mounted sub-app's request layer is the one its own
         // handlers expect
         uwsBehavior.upgrade = makeUpgradeHandler(route.owner ?? app, route.path, route.behavior);
