@@ -1708,7 +1708,7 @@ module.exports = class Response extends LazyWritable {
      */
     setHeaders(headers) {
         if (typeof Headers === "function" && headers instanceof Headers) {
-            for (const name of new Set([...headers.keys()])) {
+            for (const name of new Set(headers.keys())) {
                 if (name === "set-cookie") {
                     this.setHeader(name, headers.getSetCookie());
                 } else {
