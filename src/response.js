@@ -1879,7 +1879,7 @@ module.exports = class Response extends LazyWritable {
      */
     cookie(name, value, options) {
         // a copy, the options are changed below (ultimate-express#68)
-        const opt = { ...(options ?? {}) };
+        const opt = { ...options };
         // cookie-parser hangs the secret on the request
         const req = /** @type {{secret?: string}} */ (this.req);
         if (opt.signed && !req.secret) {
