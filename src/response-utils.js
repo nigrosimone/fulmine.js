@@ -98,7 +98,7 @@ for (const s of [
 const STATUS_LINES = /** @type {string[]} */ ([]);
 /**
  * @param {number} code
- * @param {string|undefined} text an explicit reason phrase, which bypasses the cache
+ * @param {string} [text] an explicit reason phrase, which bypasses the cache
  * @returns {string} the uWS status line, e.g. "200 OK"
  */
 function statusLine(code, text) {
@@ -112,12 +112,12 @@ function statusLine(code, text) {
 const STATUS_BYTES = /** @type {Buffer[]} */ ([]);
 /**
  * @param {number} code
- * @param {string|undefined} text an explicit reason phrase, which crosses as the string it is
+ * @param {string} [text] an explicit reason phrase, which crosses as the string it is
  * @returns {Buffer|string} what writeStatus takes
  */
 function statusLineBytes(code, text) {
     if (text === undefined && Number.isInteger(code) && code >= 100 && code <= 999) {
-        return STATUS_BYTES[code] ?? (STATUS_BYTES[code] = Buffer.from(statusLine(code, undefined)));
+        return STATUS_BYTES[code] ?? (STATUS_BYTES[code] = Buffer.from(statusLine(code)));
     }
     return statusLine(code, text);
 }

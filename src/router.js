@@ -1301,7 +1301,7 @@ module.exports = class Router extends EventEmitter {
             called.set(name, entry);
             fns = /** @type {Function[]} */ (paramCallbacks.get(name));
             fnIndex = 0;
-            nextCallback(undefined);
+            nextCallback();
         };
 
         // and one callback of the current parameter after the other
@@ -1315,7 +1315,7 @@ module.exports = class Router extends EventEmitter {
                 return nextParam(err);
             }
             if (!fn) {
-                return nextParam(undefined);
+                return nextParam();
             }
             req.next = nextCallback;
             if (walk.trace) {
@@ -1335,7 +1335,7 @@ module.exports = class Router extends EventEmitter {
             }
         };
 
-        nextParam(undefined);
+        nextParam();
         return undefined;
     }
 

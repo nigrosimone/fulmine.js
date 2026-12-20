@@ -201,7 +201,7 @@ class Walk {
             return this.step(err);
         }
         raise(req, route, err);
-        return this.step(undefined);
+        return this.step();
     }
 
     /**
@@ -401,7 +401,7 @@ class Walk {
             // a param callback's next("route") skips the whole route, a use() included
             this.leaveHop(false);
         } else if (continueRoute) {
-            this.step(undefined);
+            this.step();
         } else {
             this.resolve(true);
         }
@@ -433,7 +433,7 @@ class Walk {
             }
             return;
         }
-        return this.step(undefined);
+        return this.step();
     }
 
     /**
@@ -564,7 +564,7 @@ class Walk {
                     }
                 }
                 // an error out of the mount walks on to the error handlers after it
-                this.step(undefined);
+                this.step();
             })
             .catch((/** @type {unknown} */ err) => this.reject(err));
     }
@@ -573,7 +573,7 @@ class Walk {
      * One hop, what next() does: nothing runs the next callback, "route" leaves the route,
      * anything else is the error.
      *
-     * @param {unknown} thingamabob
+     * @param {unknown} [thingamabob]
      * @returns {void}
      */
     step(thingamabob) {
@@ -606,7 +606,7 @@ class Walk {
         }
         // the routes a compiled chain already ran, a mount included
         if (!this.skipCheck && this.skipUntil && this.skipUntil.routeKey >= route.routeKey) {
-            return this.step(undefined);
+            return this.step();
         }
         // a mount is stepped over while an error is in flight, as express's Layer#handleError
         // hands it past a three-argument handle
@@ -628,11 +628,11 @@ class Walk {
                     if (route.gettable) {
                         matched.add("HEAD");
                     }
-                    return this.step(undefined);
+                    return this.step();
                 }
                 // entered only for its param callbacks, see the scan in dispatch
                 if (req._isHead && !route.all && !route.gettable && route.method !== "HEAD") {
-                    return this.step(undefined);
+                    return this.step();
                 }
 
                 if (this.trace) {

@@ -453,7 +453,7 @@ class LiteResponse {
      */
     sendStatus(code) {
         this.status(code);
-        return this._finish(TEXT, statusLine(code, undefined).slice(4));
+        return this._finish(TEXT, statusLine(code).slice(4));
     }
 
     /**
@@ -494,7 +494,7 @@ class LiteResponse {
      */
     _refuse(status) {
         this.statusCode = status;
-        this._finish(TEXT, statusLine(status, undefined).slice(4));
+        this._finish(TEXT, statusLine(status).slice(4));
     }
 
     /**

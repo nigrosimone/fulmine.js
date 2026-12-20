@@ -103,7 +103,7 @@ function limitOf(options) {
  * @param {number} status
  */
 function refuse(res, status) {
-    send(res, status, null, statusLine(status, undefined).slice(4));
+    send(res, status, null, statusLine(status).slice(4));
 }
 
 /**
@@ -224,7 +224,7 @@ let outBody;
 /** Status and headers: the part of an answer that is the same whatever the body is. */
 function writeHead() {
     if (outStatus !== 200) {
-        outRes.writeStatus(statusLineBytes(outStatus, undefined));
+        outRes.writeStatus(statusLineBytes(outStatus));
     }
     if (outHeaders !== null && outHeaders !== undefined) {
         for (const name in outHeaders) {
