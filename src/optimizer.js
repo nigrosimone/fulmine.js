@@ -412,6 +412,9 @@ function compileOptimizedRoutes(root) {
     walk(root, "", [], []);
 }
 
+// what a route that skips nothing is registered with, only read
+const NO_SKIPS = { skipHeaders: false, skipQuery: false };
+
 /**
  * Hands one route to µWS with the chain that runs in front of it.
  *
@@ -520,7 +523,6 @@ function registerUwsRoute(router, route, optimizedPath) {
     // every error handler passing usage.js, and no response method replaced, since usage.js reads
     // the handler and not the methods it calls. The etag setting is not a condition: the skip
     // branch reads the conditional pair by name anyway
-    const NO_SKIPS = { skipHeaders: false, skipQuery: false };
     let getSkips = NO_SKIPS;
     let headSkips = NO_SKIPS;
     // the response prototype the route really runs under, which sees a patched method
