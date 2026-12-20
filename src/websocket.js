@@ -35,9 +35,9 @@ const SEC_WEBSOCKET_EXTENSIONS = Buffer.from("sec-websocket-extensions");
 /** @typedef {import("uWebSockets.js").HttpResponse} UwsResponse */
 /** @typedef {import("uWebSockets.js").us_socket_context_t} UwsContext */
 
-// Handlers uWS calls with the socket. Everything else in a behavior object is a uWS setting
+// Handlers of a behavior object: all get the socket, except upgrade. Everything else in it is a uWS setting
 // (maxPayloadLength, idleTimeout, compression, ...) and rides through untouched.
-const SOCKET_HANDLERS = ["open", "message", "dropped", "drain", "close", "ping", "pong", "subscription"];
+const BEHAVIOR_HANDLERS = ["open", "message", "dropped", "drain", "close", "ping", "pong", "subscription", "upgrade"];
 
 /**
  * Joins a mount path and a route path the way the router does, without the empty-string edges
@@ -286,7 +286,7 @@ function checkBehavior(path, behavior) {
         );
     }
     const handlers = /** @type {Record<string, unknown>} */ (behavior);
-    for (const name of [...SOCKET_HANDLERS, "upgrade"]) {
+    for (const name of BEHAVIOR_HANDLERS) {
         const handler = handlers[name];
         if (handler !== undefined && typeof handler !== "function") {
             throw new TypeError(`app.ws() behavior.${name} must be a function`);
