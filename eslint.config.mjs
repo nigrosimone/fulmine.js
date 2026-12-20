@@ -137,10 +137,24 @@ export default [
         }
     },
     {
-        // Sonar's S7776, which eslint-plugin-sonarjs leaves to unicorn. Only this rule of the plugin
+        // Picked one by one, out of 720 tried on src/: the rest is style, or fires on purpose code
         files: ["src/**/*.js"],
         plugins: { unicorn },
-        rules: { "unicorn/prefer-set-has": "error" }
+        rules: {
+            // Sonar's S7776, which eslint-plugin-sonarjs leaves to unicorn
+            "unicorn/prefer-set-has": "error",
+            // copies and arguments that do nothing
+            "unicorn/no-useless-spread": "error",
+            "unicorn/no-useless-undefined": "error",
+            "unicorn/no-loop-iterable-mutation": "error",
+            "unicorn/no-array-fill-with-reference-type": "error",
+            "array-callback-return": "error",
+            "no-constructor-return": "error",
+            "no-template-curly-in-string": "error",
+            "no-unmodified-loop-condition": "error",
+            "no-unreachable-loop": "error",
+            "require-await": "error"
+        }
     },
     {
         files: ["eslint.config.mjs", "eslint-rules/*.mjs", "site/*.mjs"],
