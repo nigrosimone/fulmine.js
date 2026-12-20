@@ -3,6 +3,7 @@ import globals from "globals";
 import prettier from "eslint-config-prettier";
 import jsdoc from "eslint-plugin-jsdoc";
 import sonarjs from "eslint-plugin-sonarjs";
+import unicorn from "eslint-plugin-unicorn";
 import noEarlyAllocation from "./eslint-rules/no-early-allocation.mjs";
 
 export default [
@@ -134,6 +135,12 @@ export default [
             "sonarjs/pseudo-random": "off",
             "sonarjs/no-hardcoded-ip": "off"
         }
+    },
+    {
+        // Sonar's S7776, which eslint-plugin-sonarjs leaves to unicorn. Only this rule of the plugin
+        files: ["src/**/*.js"],
+        plugins: { unicorn },
+        rules: { "unicorn/prefer-set-has": "error" }
     },
     {
         files: ["eslint.config.mjs", "eslint-rules/*.mjs", "site/*.mjs"],
