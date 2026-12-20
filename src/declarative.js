@@ -25,7 +25,7 @@ const statuses = require("statuses");
 /** @typedef {import("./application.js").Application} Application */
 /** @typedef {import("./router.js")} Router */
 
-const allowedResMethods = [
+const allowedResMethods = new Set([
     "set",
     "header",
     "setHeader",
@@ -37,9 +37,9 @@ const allowedResMethods = [
     "json",
     "end",
     "append"
-];
+]);
 
-const allowedIdentifiers = ["query", "params", ...allowedResMethods];
+const allowedIdentifiers = new Set(["query", "params", ...allowedResMethods]);
 
 /** @param {string} type what res.type(x) sets the content type to */
 const typeValueOf = (type) => (type.indexOf("/") === -1 ? contentTypeFor(type) : type);
@@ -710,7 +710,7 @@ function readResCalls(fn, res) {
     }
 
     for (const call of resCalls) {
-        if (!allowedResMethods.includes(call.propertyName)) {
+        if (!allowedResMethods.has(call.propertyName)) {
             return null;
         }
     }
@@ -749,7 +749,7 @@ function identifiersAllowed(fn, args, names) {
     }
     return identifiers.every(
         (id, i) =>
-            allowedIdentifiers.includes(id) ||
+            allowedIdentifiers.has(id) ||
             id === req ||
             id === res ||
             (identifiers[i - 2] === req && identifiers[i - 1] === "params") ||

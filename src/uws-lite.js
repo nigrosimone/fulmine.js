@@ -60,7 +60,7 @@ const OCTET = "application/octet-stream";
 const DEFAULT_LIMIT = 100 * 1024;
 
 // what options.body takes
-const BODY_FORMATS = ["text", "json", "form", "multipart", "buffer", "lent", "stream"];
+const BODY_FORMATS = new Set(["text", "json", "form", "multipart", "buffer", "lent", "stream"]);
 
 // keeps a BOM, as express.text() does
 const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -906,7 +906,7 @@ function makeLiteRoute(method, path, options, handler) {
     const lower = String(method).toLowerCase();
     const any = lower === "any" || lower === "all";
     const format = options.body;
-    if (format !== undefined && !BODY_FORMATS.includes(format)) {
+    if (format !== undefined && !BODY_FORMATS.has(format)) {
         throw new TypeError(
             `app.uwsLite() option body must be text, json, form, multipart, buffer, lent or stream, got ${String(format)}`
         );
