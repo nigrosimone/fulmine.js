@@ -24,6 +24,7 @@ const { METHODS } = require("http");
 const { tracing } = require("./tracing.js");
 const { callbackUsage } = require("./usage.js");
 const { bodyAbortedError } = require("./body-parser.js");
+const { isAsciiTarget } = require("./request-utils.js");
 
 /** @typedef {import("./walk.js")} Walk */
 /** @typedef {import("./router.js")} Router */
@@ -585,6 +586,22 @@ function ownParamNames(route) {
 function mergesParams(route, fallback) {
     const owner = route.owner ?? fallback;
     return Boolean(owner?._settings?.mergeParams);
+}
+
+const LITERAL_START = /^[^:*{\\]*/;
+
+/**
+ * The text every match of a compiled path starts with: "/users" for "/users/:id" and "/users{/:id}".
+ * Without its last slash, an optional part can leave it out.
+ *
+ * @param {string|RegExp} path as registered
+ * @returns {string} "" for a RegExp and for a text not in ASCII, whose case a regex folds its own way
+ */
+function literalStart(path) {
+    if (typeof path !== "string" || !isAsciiTarget(path)) {
+        return "";
+    }
+    return /** @type {RegExpExecArray} */ (LITERAL_START.exec(path))[0].replace(/\/+$/, "");
 }
 
 const EMPTY_INDICES = /** @type {number[]} */ ([]);
@@ -1202,6 +1219,7 @@ module.exports = {
     ownParamNames,
     mergesParams,
     EMPTY_INDICES,
+    literalStart,
     buildLiteralIndex,
     firstAtLeast,
     mergeParams,
