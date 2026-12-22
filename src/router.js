@@ -839,16 +839,13 @@ module.exports = class Router extends EventEmitter {
         const writtenPath = path;
         const paths = Array.isArray(path) ? path : [path];
         const routes = [];
+        const caseSensitive = this._caseSensitive();
+        const strict = this._strictRouting();
         for (let path of paths) {
             // as written, what a tracer reads as the route; a pathless use is express's "/"
             const rawPath = method === "USE" && path === "" ? "/" : path;
             // a mount always drops it: express registers its use layers with strict off
-            if (
-                (method === "USE" || !this._strictRouting()) &&
-                typeof path === "string" &&
-                path.endsWith("/") &&
-                path !== "/"
-            ) {
+            if ((method === "USE" || !strict) && typeof path === "string" && path.endsWith("/") && path !== "/") {
                 // every one, as express's /\/+$/: "/test//" answers "/test" and "/test/"
                 path = path.replace(/\/+$/, "");
             }
@@ -857,7 +854,7 @@ module.exports = class Router extends EventEmitter {
             }
             const pattern =
                 method === "USE" || needsConversionToRegex(path)
-                    ? patternToRegex(path, method === "USE", this._caseSensitive(), this._strictRouting())
+                    ? patternToRegex(path, method === "USE", caseSensitive, strict)
                     : path;
             const literal = pattern instanceof RegExp ? literalStart(path) : "";
             // "/" stands in for none, a NaN code would make the fields doubles
@@ -872,8 +869,8 @@ module.exports = class Router extends EventEmitter {
                 // the last character of its literal start and where it is, -1 for none: what a path is
                 // asked before the regex, see _pathMatches
                 fixedAt: literal.length - 1,
-                fixedLower: (this._caseSensitive() ? fixed : fixed.toLowerCase()).charCodeAt(0),
-                fixedUpper: (this._caseSensitive() ? fixed : fixed.toUpperCase()).charCodeAt(0),
+                fixedLower: (caseSensitive ? fixed : fixed.toLowerCase()).charCodeAt(0),
+                fixedUpper: (caseSensitive ? fixed : fixed.toUpperCase()).charCodeAt(0),
                 callbacks,
                 // instanceof and length ran for every callback of every hop
                 callbackKinds: callbacks.map((callback) =>
