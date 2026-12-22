@@ -17,7 +17,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-const fs = require("fs");
 const path = require("path");
 const { lazyRequire } = require("./lazy-require.js");
 const mime = /** @type {() => typeof import("mime-types")} */ (lazyRequire("mime-types"));
@@ -33,6 +32,7 @@ const {
     UP_PATH_REGEXP,
     negotiateEncoding,
     cachedStat,
+    statFile,
     ENCODING_BR,
     ENCODING_GZIP
 } = require("./utils.js");
@@ -135,8 +135,8 @@ function pickPrecompressed(filePath, accept, ttl, statTtl) {
         }
         if (known === undefined || known[variant.encoding === "br" ? "br" : "gz"] !== false) {
             try {
-                const stat = cachedStat(filePath + variant.suffix, statTtl);
-                if (!stat.isDirectory()) {
+                const stat = cachedStat(filePath + variant.suffix, statTtl, true);
+                if (stat !== undefined && !stat.isDirectory()) {
                     if (known !== undefined) known[variant.encoding === "br" ? "br" : "gz"] = true;
                     return { suffix: variant.suffix, encoding: variant.encoding, stat };
                 }
@@ -156,17 +156,21 @@ function pickPrecompressed(filePath, accept, ttl, statTtl) {
  *
  * @param {string} dir the directory to look in
  * @param {string[]} indexList the index names, in order
+ * @param {boolean} [quiet] a missing name is skipped and not thrown, see statFile
  * @returns {{stat: import("fs").Stats, name: string, candidate: string}|null} the file to serve, or null
  */
-function findIndexFile(dir, indexList) {
+function findIndexFile(dir, indexList, quiet) {
     let lastError;
     for (const name of indexList) {
         const candidate = path.join(dir, name);
         let stat;
         try {
-            stat = fs.statSync(candidate);
+            stat = statFile(candidate, quiet);
         } catch (err) {
             lastError = err;
+            continue;
+        }
+        if (stat === undefined) {
             continue;
         }
         // a directory by that name is neither an index nor an error, as send's loop has it
@@ -336,15 +340,25 @@ function serveStatic(root, options) {
                 stat = twin.stat;
             }
         }
+        let statError;
         try {
             if (stat === undefined) {
-                stat = cachedStat(statTarget, req.app._settings["stat cache ms"]);
+                stat = cachedStat(statTarget, req.app._settings["stat cache ms"], options.fallthrough);
             }
         } catch (err) {
+            statError = err;
+        }
+        if (stat === undefined) {
+            // the api route behind express.static("public") comes here on every request
+            if (options.fallthrough && !options.extensions) {
+                return next();
+            }
+            // nothing thrown is a missing file, see statFile
+            const missing =
+                statError === undefined || /** @type {NodeJS.ErrnoException} */ (statError).code === "ENOENT";
             // send reports the last failed attempt: the extension it tried, or the index inside a
             // path written with a trailing slash
-            let statError = err;
-            if (rawPath.endsWith("/") && indexList.length > 0) {
+            if (!options.fallthrough && rawPath.endsWith("/") && indexList.length > 0) {
                 try {
                     findIndexFile(fullpath, indexList);
                 } catch (indexError) {
@@ -355,22 +369,19 @@ function serveStatic(root, options) {
             let i = 0;
             // no extension on a directory; on the decoded url and only after ENOENT, as send does:
             // ENOTDIR or ENAMETOOLONG report the path asked, not the last extension (fuzz seed 3561875562)
-            if (
-                /** @type {NodeJS.ErrnoException} */ (err).code === "ENOENT" &&
-                ext === "" &&
-                !url.endsWith("/") &&
-                options.extensions
-            ) {
+            if (missing && ext === "" && !url.endsWith("/") && options.extensions) {
                 while (i < options.extensions.length) {
                     try {
-                        stat = fs.statSync(fullpath + "." + options.extensions[i]);
-                        _path = url + "." + options.extensions[i];
-                        filePath = fullpath + "." + options.extensions[i];
-                        break;
+                        stat = statFile(fullpath + "." + options.extensions[i], options.fallthrough);
+                        if (stat !== undefined) {
+                            _path = url + "." + options.extensions[i];
+                            filePath = fullpath + "." + options.extensions[i];
+                            break;
+                        }
                     } catch (extensionError) {
                         statError = extensionError;
-                        i++;
                     }
+                    i++;
                 }
             }
             if (!stat) {
@@ -400,7 +411,7 @@ function serveStatic(root, options) {
             if (indexList.length > 0) {
                 let found;
                 try {
-                    found = findIndexFile(fullpath, indexList);
+                    found = findIndexFile(fullpath, indexList, options.fallthrough);
                 } catch (err) {
                     return refuse(res, next, options.fallthrough, 404, err);
                 }

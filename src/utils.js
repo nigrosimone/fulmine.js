@@ -1008,23 +1008,41 @@ const settingsEpoch = { n: 1 };
 const statCache = new Map();
 const STAT_CACHE_LIMIT = 4096;
 
+const NO_ENTRY_IS_UNDEFINED = /** @type {const} */ ({ throwIfNoEntry: false });
+
+/**
+ * fs.statSync. With `quiet` a missing file is undefined: for a caller that only goes on, an error
+ * made, thrown and dropped is the most expensive part of the miss.
+ *
+ * @param {string} file
+ * @param {boolean} [quiet]
+ * @returns {import("fs").Stats|undefined} undefined only with quiet
+ */
+function statFile(file, quiet) {
+    return quiet ? fs.statSync(file, NO_ENTRY_IS_UNDEFINED) : fs.statSync(file);
+}
+
 /**
  * The stat of a path, from the cache while the window holds. A failure is never remembered.
  *
  * @param {string} file
  * @param {number} ttl milliseconds an answer stays good, 0 to ask the disk every time
- * @returns {import("fs").Stats}
+ * @param {boolean} [quiet] see statFile
+ * @returns {import("fs").Stats|undefined} undefined only with quiet
  */
-function cachedStat(file, ttl) {
+function cachedStat(file, ttl, quiet) {
     if (ttl <= 0) {
-        return fs.statSync(file);
+        return statFile(file, quiet);
     }
     const now = Date.now();
     const known = statCache.get(file);
     if (known !== undefined && known.until > now) {
         return known.stat;
     }
-    const stat = fs.statSync(file);
+    const stat = statFile(file, quiet);
+    if (stat === undefined) {
+        return undefined;
+    }
     if (statCache.size >= STAT_CACHE_LIMIT) {
         statCache.clear();
     }
@@ -1787,6 +1805,7 @@ function bindContext(fn) {
 module.exports = {
     bindContext,
     cachedStat,
+    statFile,
     durationSetting,
     removeDuplicateSlashes,
     patternToRegex,

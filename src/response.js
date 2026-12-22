@@ -1243,7 +1243,7 @@ module.exports = class Response extends LazyWritable {
         let stat = options._stat;
         if (!stat) {
             try {
-                stat = cachedStat(fullpath, this.app._settings["stat cache ms"]);
+                stat = /** @type {import("fs").Stats} */ (cachedStat(fullpath, this.app._settings["stat cache ms"]));
             } catch (err) {
                 // the fs error with send's status on it: ENOENT is a 404, unreadable is a 500
                 return done(asStatError(/** @type {import("./utils.js").HttpError} */ (err)));
