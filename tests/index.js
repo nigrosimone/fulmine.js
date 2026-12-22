@@ -132,9 +132,10 @@ if (!ARM_COMMAND) {
     throw new Error(`--runtime takes bun or deno, not ${RUNTIME}`);
 }
 
-// see tests/win-exit-delay.cjs: without it every test crashes on exit under Node 24+ on Windows
-const NODE_ARGS =
-    process.platform === "win32" && RUNTIME === "node" ? ["--require", path.join(__dirname, "win-exit-delay.cjs")] : [];
+// see tests/win-exit-delay.cjs: without it every test crashes on exit under Node 24+ on Windows. The others lose the
+// end of a long output instead, see tests/stdout-blocking.cjs
+const EXIT_PRELOAD = process.platform === "win32" ? "win-exit-delay.cjs" : "stdout-blocking.cjs";
+const NODE_ARGS = RUNTIME === "node" ? ["--require", path.join(__dirname, EXIT_PRELOAD)] : [];
 // what a file asking for it gets, see tests/inspect-preload.cjs
 const INSPECT_ARG = ["--require", path.join(__dirname, "inspect-preload.cjs")];
 // the reference arm of a --self run, see tests/generic-preload.cjs
