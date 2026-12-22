@@ -23,13 +23,21 @@ limitations under the License.
 const { Buffer } = require("buffer");
 const { IncomingMessage } = require("http");
 const { HEADER_NAME_BUF, HEADER_VALUE_BUF } = require("./response-utils.js");
-const { repairStringPrototype } = require("./utils.js");
+const { repairStringPrototype, NullObject } = require("./utils.js");
 
 // HTTP/2 refuses these on a response, the connection is the session's
 const CONNECTION_HEADERS = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade"]);
 
 /** node:http2's compat request, loaded on the first request that is neither ours nor node:http's. @type {Function|undefined} */
 let Http2ServerRequest;
+
+/** Its response, loaded with it. @type {Function|undefined} */
+let Http2ServerResponse;
+
+/** Where that response keeps its trailers, null when this node keeps them elsewhere. @type {symbol|null|undefined} */
+let kTrailers;
+
+const END_STREAM = { endStream: true };
 
 /** What µWS returns for an address nobody declared. */
 const emptyAddress = new ArrayBuffer(0);
@@ -138,6 +146,33 @@ function toNodeChunk(chunk) {
 /** @param {Buffer|string} chunk */
 function byteLength(chunk) {
     return typeof chunk === "string" ? Buffer.byteLength(chunk) : chunk.length;
+}
+
+/**
+ * Whether node's HTTP/2 response is as node made it. Headers, trailers or methods a wrapper around the
+ * app put on it are lost when the head does not go through it.
+ *
+ * @param {any} res
+ * @returns {boolean}
+ */
+function isUntouched(res) {
+    Http2ServerResponse ??= require("http2").Http2ServerResponse;
+    const own = /** @type {Function} */ (Http2ServerResponse).prototype;
+    if (
+        res.writeHead !== own.writeHead ||
+        res.end !== own.end ||
+        res.write !== own.write ||
+        res.setHeader !== own.setHeader ||
+        res.appendHeader !== own.appendHeader ||
+        !res.sendDate ||
+        res.getHeaderNames().length !== 0
+    ) {
+        return false;
+    }
+    if (kTrailers === undefined) {
+        kTrailers = Object.getOwnPropertySymbols(res).find((s) => s.description === "trailers") ?? null;
+    }
+    return kTrailers !== null && Object.keys(res[kTrailers]).length === 0;
 }
 
 /** uWS's HttpRequest over node's IncomingMessage. */
@@ -274,9 +309,6 @@ class NodeHttpResponse {
     /** @type {boolean} */
     _onDataListening = false;
 
-    /** Whether the response goes over HTTP/2, which has no reason phrase nor connection headers. @type {boolean} */
-    _h2;
-
     /**
      * @param {import("http").IncomingMessage} req
      * @param {import("http").ServerResponse} res
@@ -284,7 +316,6 @@ class NodeHttpResponse {
     constructor(req, res) {
         this._nodeReq = req;
         this._nodeRes = res;
-        this._h2 = req.httpVersionMajor === 2;
     }
 
     /**
@@ -301,8 +332,7 @@ class NodeHttpResponse {
         const status = typeof line === "string" ? line : line.toString("latin1");
         const space = status.indexOf(" ");
         this._nodeRes.statusCode = parseInt(space === -1 ? status : status.slice(0, space), 10);
-        // node:http2 warns on a reason phrase, the protocol has none
-        if (space !== -1 && !this._h2) {
+        if (space !== -1) {
             this._nodeRes.statusMessage = status.slice(space + 1);
         }
         return this;
@@ -317,11 +347,7 @@ class NodeHttpResponse {
     writeHeader(key, value) {
         if (!this._nodeRes.headersSent) {
             // writeHeaders hands the recurring names and values over as Buffers
-            const name = headerText(key);
-            if (this._h2 && CONNECTION_HEADERS.has(name.toLowerCase())) {
-                return this;
-            }
-            this._nodeRes.appendHeader(name, headerText(value));
+            this._nodeRes.appendHeader(headerText(key), headerText(value));
         }
         return this;
     }
@@ -339,33 +365,13 @@ class NodeHttpResponse {
             return this;
         }
         if (body === undefined || body === null || body === "") {
-            if (this._h2) {
-                this._setLength(0);
-            }
             this._nodeRes.end();
             return this;
         }
         const data = toNodeChunk(body);
-        const length = byteLength(data);
-        this._offset += length;
-        if (this._h2) {
-            this._setLength(length);
-        }
+        this._offset += byteLength(data);
         this._nodeRes.end(data);
         return this;
-    }
-
-    /**
-     * The length node:http works out for a body ended in one go and node:http2 does not.
-     *
-     * @param {number} length
-     */
-    _setLength(length) {
-        const res = this._nodeRes;
-        const status = res.statusCode;
-        if (!res.headersSent && status !== 204 && status !== 304 && status >= 200 && !res.hasHeader("content-length")) {
-            res.setHeader("Content-Length", String(length));
-        }
     }
 
     /**
@@ -570,6 +576,152 @@ class NodeHttpResponse {
 }
 
 /**
+ * The same over node:http2, which has no reason phrase nor connection headers. The head goes to the
+ * stream in one respond(): node's response stores every header first and then waits for trailers this
+ * project never sends, 9% to 14% of the instructions. Its end() is still called, for state and events.
+ */
+class NodeHttp2Response extends NodeHttpResponse {
+    /** The head by lowercase name, null once it is out. @type {Record<string, any>|null} */
+    _head = new NullObject();
+
+    /**
+     * @param {string|Buffer} line only the code is read, node:http2 warns on a reason phrase
+     * @override
+     */
+    writeStatus(line) {
+        this._nodeRes.statusCode = parseInt(typeof line === "string" ? line : line.toString("latin1"), 10);
+        return this;
+    }
+
+    /**
+     * @param {string} key
+     * @param {string|number} value
+     * @override
+     */
+    writeHeader(key, value) {
+        const head = this._head;
+        const name = headerText(key).toLowerCase();
+        if (head === null || CONNECTION_HEADERS.has(name)) {
+            return this;
+        }
+        const text = headerText(value);
+        const before = head[name];
+        if (before === undefined) {
+            head[name] = text;
+        } else if (Array.isArray(before)) {
+            before.push(text);
+        } else {
+            head[name] = [before, text];
+        }
+        return this;
+    }
+
+    /**
+     * Sends the head, once.
+     *
+     * @param {number|undefined} length the length of the body, written when the app wrote none
+     * @param {boolean} last whether nothing follows
+     * @returns {boolean} whether it went to the stream, false when node's response has it to send
+     */
+    _sendHead(length, last) {
+        const head = this._head;
+        const res = /** @type {any} */ (this._nodeRes);
+        this._head = null;
+        if (head === null || res.headersSent) {
+            return false;
+        }
+        const status = res.statusCode;
+        // the length node:http works out for a body ended in one go and node:http2 does not
+        if (length !== undefined && head["content-length"] === undefined && status !== 204 && status !== 304) {
+            head["content-length"] = String(length);
+        }
+        const stream = res.stream;
+        if (!stream.destroyed && !stream.closed && isUntouched(res)) {
+            head[":status"] = status;
+            stream.respond(head, last ? END_STREAM : undefined);
+            return true;
+        }
+        for (const name in head) {
+            // one length only, two are an error
+            if (name === "content-length") {
+                res.setHeader(name, head[name]);
+            } else {
+                res.appendHeader(name, head[name]);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param {ArrayBuffer|Buffer|string} chunk
+     * @returns {boolean} false when the stream is full
+     * @override
+     */
+    write(chunk) {
+        this._sendHead(undefined, false);
+        return super.write(chunk);
+    }
+
+    /**
+     * @param {ArrayBuffer|Buffer|string} [body]
+     * @override
+     */
+    end(body) {
+        if (this._aborted) {
+            return this;
+        }
+        const res = /** @type {any} */ (this._nodeRes);
+        if (body === undefined || body === null || body === "") {
+            this._sendHead(0, true);
+            res.end();
+            return this;
+        }
+        const data = toNodeChunk(body);
+        const length = byteLength(data);
+        this._offset += length;
+        if (!this._sendHead(length, false)) {
+            res.end(data);
+            return this;
+        }
+        // with the end, so the last frame carries both. respond() has ended it for a HEAD or a 205
+        if (!res.stream.writableEnded) {
+            res.stream.end(data);
+        }
+        res.end();
+        return this;
+    }
+
+    /**
+     * @param {string|number} [length]
+     * @override
+     */
+    endWithoutBody(length) {
+        if (this._aborted) {
+            return this;
+        }
+        if (length !== undefined && this._head !== null) {
+            this._head["content-length"] = String(length);
+        }
+        this._sendHead(undefined, true);
+        this._nodeRes.end();
+        return this;
+    }
+
+    /**
+     * @param {ArrayBuffer|Buffer|string} chunk
+     * @param {number} totalSize
+     * @returns {[boolean, boolean]}
+     * @override
+     */
+    tryEnd(chunk, totalSize) {
+        if (!this._aborted) {
+            this._sendHead(totalSize, false);
+        }
+        return super.tryEnd(chunk, totalSize);
+    }
+}
+
+/**
  * Whether this is node's own request rather than this project's.
  * @param {unknown} req
  */
@@ -597,7 +749,11 @@ function serveNodeRequest(router, nodeReq, nodeRes, next) {
     // createServer(app) never calls listen(), the first request does what it would have
     repairStringPrototype();
     const shimRes = /** @type {import("uWebSockets.js").HttpResponse} */ (
-        /** @type {unknown} */ (new NodeHttpResponse(nodeReq, nodeRes))
+        /** @type {unknown} */ (
+            nodeReq.httpVersionMajor === 2
+                ? new NodeHttp2Response(nodeReq, nodeRes)
+                : new NodeHttpResponse(nodeReq, nodeRes)
+        )
     );
     const shimReq = /** @type {import("uWebSockets.js").HttpRequest} */ (
         /** @type {unknown} */ (new NodeHttpRequest(nodeReq))
@@ -631,4 +787,11 @@ function serveNodeRequest(router, nodeReq, nodeRes, next) {
     });
 }
 
-module.exports = { NodeHttpRequest, NodeHttpResponse, isNodeRequest, serveNodeRequest, addressToBytes };
+module.exports = {
+    NodeHttpRequest,
+    NodeHttpResponse,
+    NodeHttp2Response,
+    isNodeRequest,
+    serveNodeRequest,
+    addressToBytes
+};
