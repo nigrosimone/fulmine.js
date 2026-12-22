@@ -883,7 +883,8 @@ module.exports = class Response extends LazyWritable {
         }
 
         if (this.writingChunk) {
-            (this.#stream ??= new ResponseStream()).deferredEnd = () => Response.prototype.end.call(this, data, cb);
+            const deferredEnd = () => Response.prototype.end.call(this, data, cb);
+            (this.#stream ??= new ResponseStream()).deferredEnd = deferredEnd;
             return this;
         }
         if (this.finished) {

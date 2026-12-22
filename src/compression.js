@@ -102,8 +102,8 @@ function applyIdentityVary(req, res, filter) {
  * Installs the identity hooks in their own small scope, without retaining the compression path's
  * state. Each installation keeps its own originals, so repeated middleware and intervening hooks
  * retain their call order. The filter sees the captured response; the originals keep the receiver.
- * The pair is dropped once the filter has it: V8 kept a closure assigned to the response alive
- * through the scavenges, and the request with it, the young generation grew from 8 to 55 MB.
+ * Declared and then assigned: V8 allocates `res.end = function` in the old space, and what it closes
+ * over, the request, stays until a full collection: 58 MB of young generation instead of 8.
  *
  * @param {any} req
  * @param {any} res
@@ -118,33 +118,31 @@ function installIdentity(req, res, filter) {
      * @param {WriteHeadArgs[0]} statusCode
      * @param {WriteHeadArgs[1]} [statusMessage]
      * @param {WriteHeadArgs[2]} [headers]
+     * @this {any}
      */
-    res.writeHead = function writeHead(statusCode, statusMessage, headers) {
+    function writeHead(statusCode, statusMessage, headers) {
         const reason = applyWriteHead(this, statusMessage, headers);
         if (!varied) {
             varied = true;
-            const request = req;
-            const response = res;
-            req = res = null;
-            applyIdentityVary(request, response, filter);
+            applyIdentityVary(req, res, filter);
         }
         return plainWriteHead.call(this, statusCode, reason);
-    };
+    }
+    res.writeHead = writeHead;
     /**
      * @param {any} [chunk]
      * @param {BufferEncoding|WriteCallback} [encoding]
      * @param {WriteCallback} [callback]
+     * @this {any}
      */
-    res.end = function end(chunk, encoding, callback) {
+    function end(chunk, encoding, callback) {
         if (!varied) {
             varied = true;
-            const request = req;
-            const response = res;
-            req = res = null;
-            applyIdentityVary(request, response, filter);
+            applyIdentityVary(req, res, filter);
         }
         return plainEnd.call(this, chunk, encoding, callback);
-    };
+    }
+    res.end = end;
 }
 
 // what enforceEncoding may name
@@ -562,12 +560,14 @@ function compression(options) {
         /** what end() was given to call back, held until the compressor has finished */
         let endCallback = /** @type {(() => void)|undefined} */ (undefined);
 
-        // the compression module's, an SSE feed pushes its event out with it
-        res.flush = function flush() {
+        // these methods are declared and then assigned, see installIdentity
+        /** The compression module's, an SSE feed pushes its event out with it. */
+        function flush() {
             if (stream) {
                 stream.flush();
             }
-        };
+        }
+        res.flush = flush;
 
         /**
          * Hands the parked drain listeners back to the response, which is not being compressed.
@@ -654,21 +654,24 @@ function compression(options) {
          * @param {WriteHeadArgs[0]} statusCode
          * @param {WriteHeadArgs[1]} [statusMessage]
          * @param {WriteHeadArgs[2]} [headers]
+         * @this {any}
          */
-        res.writeHead = function writeHead(statusCode, statusMessage, headers) {
+        function writeHead(statusCode, statusMessage, headers) {
             const reason = applyWriteHead(this, statusMessage, headers);
             if (!decided) {
                 method = decide();
             }
             return _writeHead.call(this, statusCode, reason);
-        };
+        }
+        res.writeHead = writeHead;
 
         /**
          * @param {any} chunk
          * @param {BufferEncoding|WriteCallback} [encoding]
          * @param {WriteCallback} [callback]
+         * @this {any}
          */
-        res.write = function write(chunk, encoding, callback) {
+        function write(chunk, encoding, callback) {
             if (typeof encoding === "function") {
                 callback = encoding;
                 encoding = undefined;
@@ -686,14 +689,16 @@ function compression(options) {
                 return stream.write(toBuffer(chunk, encoding), callback);
             }
             return _write.call(this, chunk, encoding, callback);
-        };
+        }
+        res.write = write;
 
         /**
          * @param {any} [chunk]
          * @param {BufferEncoding|WriteCallback} [encoding]
          * @param {WriteCallback} [callback]
+         * @this {any}
          */
-        res.end = function end(chunk, encoding, callback) {
+        function end(chunk, encoding, callback) {
             if (typeof chunk === "function") {
                 callback = chunk;
                 chunk = undefined;
@@ -746,13 +751,15 @@ function compression(options) {
             }
             ended = true;
             return _end.call(this, chunk, encoding, callback);
-        };
+        }
+        res.end = end;
 
         /**
          * @param {OnArgs[0]} type
          * @param {OnArgs[1]} listener
+         * @this {any}
          */
-        res.on = function on(type, listener) {
+        function on(type, listener) {
             if (!listeners || type !== "drain") {
                 return _on.call(this, type, listener);
             }
@@ -761,7 +768,8 @@ function compression(options) {
             }
             listeners.push([type, listener]);
             return this;
-        };
+        }
+        res.on = on;
 
         next();
     }

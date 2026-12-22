@@ -435,7 +435,9 @@ function sendStream(res, stream) {
         }
     };
     guard(res);
-    res._abortHook = () => stream.destroy();
+    // not assigned as it is written, V8 would allocate it in the old space with all it closes over
+    const abortHook = () => stream.destroy();
+    res._abortHook = abortHook;
     stream.on("data", (/** @type {Buffer} */ chunk) => {
         res.cork(() => writeChunk(chunk));
     });

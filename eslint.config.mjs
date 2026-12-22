@@ -99,6 +99,23 @@ export default [
         }
     },
     {
+        // V8 allocates in the old space a function written as the value of a property assignment, and
+        // what it closes over stays until a full collection: per response it was 80 MB a process. The
+        // files left out assign once, at setup
+        files: ["src/**/*.js"],
+        ignores: ["src/cli.js", "src/router.js", "src/server-shape.js", "src/utils.js", "src/uws-route.js"],
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                {
+                    selector:
+                        ":function AssignmentExpression[left.type='MemberExpression'][right.type=/^(Arrow)?FunctionExpression$/]",
+                    message: "Declare the function first and assign its name, V8 allocates this one in the old space."
+                }
+            ]
+        }
+    },
+    {
         // Adopted 2026-09-08, only src/. The recommended set minus the rules below: those fire on
         // things this codebase does on purpose, and a rule nobody may act on is worse than no rule.
         // The count each one was carrying when it was turned off is written next to it, so a later

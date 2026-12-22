@@ -75,6 +75,8 @@ function serverTiming(options) {
         /** @type {string[]} */
         const marks = [];
 
+        // the methods are declared and then assigned: V8 allocates `res.end = function` in the old
+        // space, and the request it closes over stays until a full collection
         /**
          * Adds a mark of the caller's own: the query, the upstream call, the render. The duration
          * is optional, a mark with only a description is a legal entry.
@@ -83,8 +85,9 @@ function serverTiming(options) {
          * @param {number} [duration] milliseconds
          * @param {string} [description]
          * @returns {Response} the response, so calls chain
+         * @this {any}
          */
-        res.timing = function timing(name, duration, description) {
+        function timing(name, duration, description) {
             let mark = String(name).replace(/[^\w-]/g, "");
             if (typeof duration === "number") {
                 mark += `;dur=${duration.toFixed(2)}`;
@@ -94,7 +97,8 @@ function serverTiming(options) {
             }
             marks.push(mark);
             return this;
-        };
+        }
+        res.timing = timing;
 
         /**
          * Times a piece of work under a name. The value comes back, and a promise is timed to
@@ -104,7 +108,7 @@ function serverTiming(options) {
          * @param {() => any} work
          * @returns {any} whatever the work returned
          */
-        res.time = function time(name, work) {
+        function time(name, work) {
             const from = process.hrtime.bigint();
             const done = () => res.timing(name, Number(process.hrtime.bigint() - from) / 1e6);
             let value;
@@ -128,7 +132,8 @@ function serverTiming(options) {
             }
             done();
             return value;
-        };
+        }
+        res.time = time;
 
         const _write = res.write;
         const _end = res.end;
@@ -177,30 +182,36 @@ function serverTiming(options) {
          * @param {WriteHeadArgs[0]} statusCode
          * @param {WriteHeadArgs[1]} [statusMessage]
          * @param {WriteHeadArgs[2]} [headers]
+         * @this {any}
          */
-        res.writeHead = function writeHead(statusCode, statusMessage, headers) {
+        function writeHead(statusCode, statusMessage, headers) {
             const reason = applyWriteHead(this, statusMessage, headers);
             stamp();
             return _writeHead.call(this, statusCode, reason);
-        };
+        }
+        res.writeHead = writeHead;
         /**
          * @param {any} chunk
          * @param {BufferEncoding|WriteCallback} [encoding]
          * @param {WriteCallback} [callback]
+         * @this {any}
          */
-        res.write = function write(chunk, encoding, callback) {
+        function write(chunk, encoding, callback) {
             stamp();
             return _write.call(this, chunk, encoding, callback);
-        };
+        }
+        res.write = write;
         /**
          * @param {any} [chunk]
          * @param {BufferEncoding|WriteCallback} [encoding]
          * @param {WriteCallback} [callback]
+         * @this {any}
          */
-        res.end = function end(chunk, encoding, callback) {
+        function end(chunk, encoding, callback) {
             stamp();
             return _end.call(this, chunk, encoding, callback);
-        };
+        }
+        res.end = end;
 
         next();
     };

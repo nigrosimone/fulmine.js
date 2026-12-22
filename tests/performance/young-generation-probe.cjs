@@ -2,7 +2,7 @@
 
 // The young generation of a server after concurrent keep-alive load: V8 grows it when objects
 // survive the scavenges, which a closure kept per response did. Prints the server's largest
-// new space in bytes.
+// new space in bytes. The first argument is the Accept-Encoding, none when empty.
 const assert = require("node:assert/strict");
 const { fork } = require("node:child_process");
 const net = require("node:net");
@@ -19,7 +19,7 @@ if (mode === "server") {
             if (space.space_name === "new_space") largest = Math.max(largest, space.physical_space_size);
         }
     }, 20);
-    // the arena's json route, asked without Accept-Encoding as its TLS profile asks it
+    // the arena's json route, asked with brotli and, as its TLS profile does, without Accept-Encoding
     const app = express();
     const dataset = Array.from({ length: 50 }, (_, i) => ({ id: i, name: `Item ${i}`, tags: ["a", "b"] }));
     app.get("/json/:count", express.compression(), (req, res) => {
@@ -43,7 +43,8 @@ if (mode === "server") {
      */
     const run = (port) =>
         new Promise((resolve, reject) => {
-            const raw = Buffer.from("GET /json/10 HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            const accept = mode ? `Accept-Encoding: ${mode}\r\n` : "";
+            const raw = Buffer.from(`GET /json/40 HTTP/1.1\r\nHost: localhost\r\n${accept}\r\n`);
             let left = perSocket;
             let received = Buffer.alloc(0);
             const socket = net.connect(port, "127.0.0.1", () => socket.write(raw));
