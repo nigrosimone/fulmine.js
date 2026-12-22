@@ -77,6 +77,8 @@ const NEXT_PLAIN = 2; // calls next() bare: advances the chain, may fall off its
 const NEXT_ERROR = 4; // calls next(err): lands in the framework's own error answer
 const QUERY = 8; // reads req.query, req.url or req.originalUrl
 
+const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
+
 const verdicts = new WeakMap();
 
 /**
@@ -99,6 +101,39 @@ function callbackUsage(fn) {
     return verdict;
 }
 
+/**
+ * @param {string} code
+ * @returns {any} the first node of the code, an expression without its statement, null when it does not parse
+ */
+function parsed(code) {
+    try {
+        // a method may read this.#x, declared in a class this code does not have
+        const first = acorn().parse(code, { ecmaVersion: "latest", checkPrivateFields: false }).body[0];
+        return first?.type === "ExpressionStatement" ? first.expression : (first ?? null);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The function a handler's source is. A method, controller.list, is `list(req, res) { ... }`: not
+ * code on its own, it is read inside an object.
+ *
+ * @param {string} code
+ * @returns {any} null for a native function or anything else that is not one function
+ */
+function functionOf(code) {
+    if (code.startsWith("function") || code.startsWith("async function")) {
+        code = code.replace(/function *\(/, "function __cb(");
+    }
+    const root = parsed(code);
+    if (root !== null && FUNCTIONS.has(root.type)) {
+        return root;
+    }
+    const properties = parsed(`({${code}\n})`)?.properties;
+    return properties?.length === 1 && properties[0].method ? properties[0].value : null;
+}
+
 /** @param {Function} fn @returns {number} */
 function analyze(fn) {
     // toString is application-controlled and may throw or answer anything: unreadable is unknown
@@ -108,28 +143,8 @@ function analyze(fn) {
     } catch {
         return UNKNOWN;
     }
-    if (code.startsWith("function") || code.startsWith("async function")) {
-        code = code.replace(/function *\(/, "function __cb(");
-    }
-    let tree;
-    try {
-        tree = acorn().parse(code, { ecmaVersion: "latest" });
-    } catch {
-        // class methods and native functions do not parse alone, and unread code is unknown code
-        return UNKNOWN;
-    }
-    let root = /** @type {import("acorn").AnyNode} */ (tree.body[0]);
-    if (!root) {
-        return UNKNOWN;
-    }
-    if (root.type === "ExpressionStatement") {
-        root = root.expression;
-    }
-    if (
-        root.type !== "FunctionDeclaration" &&
-        root.type !== "ArrowFunctionExpression" &&
-        root.type !== "FunctionExpression"
-    ) {
+    const root = functionOf(code);
+    if (root === null) {
         return UNKNOWN;
     }
 
@@ -241,6 +256,14 @@ function analyze(fn) {
                 return;
             }
             mask |= NEXT_ERROR;
+            return;
+        }
+        // const { body, params } = req reads those members and no other
+        if (name === reqName && parent?.type === "VariableDeclarator" && parent.id.type === "ObjectPattern") {
+            for (const property of parent.id.properties) {
+                const member = property.type === "Property" && !property.computed ? property.key.name : undefined;
+                mask |= REQ_OK.has(member) ? (REQ_QUERY.has(member) ? QUERY : 0) : UNKNOWN;
+            }
             return;
         }
         if (!parent || parent.type !== "MemberExpression" || parent.object !== node || parent.computed) {

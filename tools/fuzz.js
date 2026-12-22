@@ -830,6 +830,14 @@ function drawPlan(rng) {
         });
     }
 
+    // first and on a path nothing overlaps, so each of these handlers gets its own answer from the
+    // usage analysis: without them 5 routes in 15 rounds were granted a skip
+    for (let i = 0; skipFriendly && i < 6; i++) {
+        const id = "r" + paramCounter++;
+        const plain = { errorArm: null, shape: null, method: "get", kind: "program", lead: null, id };
+        routes.unshift({ ...plain, path: `/plain/${id}`, program: drawProgram(rng, [], id) });
+    }
+
     // urls: the registered paths with their parameters filled in, plus noise around them
     const urls = [];
     if (routes.some((r) => typeof r.path !== "string")) {
@@ -863,7 +871,7 @@ function drawPlan(rng) {
     const headers = {};
     if (chance(0.5)) headers.accept = pick(["*/*", "application/json", "text/plain", "text/html;q=0.9, */*;q=0.1"]);
     if (chance(0.3)) headers["accept-language"] = pick(["en", "it, en;q=0.8"]);
-    if (chance(0.3)) headers["x-fuzz"] = "probe";
+    if (chance(0.7)) headers["x-fuzz"] = "probe";
     if (chance(0.2)) headers["x-requested-with"] = "XMLHttpRequest";
     if (chance(0.2)) headers.referer = pick(["http://localhost/from", "/relative", "not a url"]);
     if (chance(0.15)) headers.authorization = "Bearer nothing";
@@ -1009,7 +1017,7 @@ function paramNamesOf(path) {
  * @param {() => number} rng
  * @param {string[]} paramNames what the route's path binds
  * @param {string} id the route's name, written into the answer so the report says who answered
- * @returns {{params: string, statements: string[]}}
+ * @returns {{params: string, statements: string[], method: boolean}}
  */
 function drawProgram(rng, paramNames, id) {
     const pick = (list) => list[Math.floor(rng() * list.length)];
@@ -1142,7 +1150,13 @@ function drawProgram(rng, paramNames, id) {
               () => `${res}.set("X-Host", String(${req}.hostname))`,
               () => `${res}.set("X-Fresh", String(${req}.fresh))`,
               () => `${res}.set("X-Proto", ${req}.protocol)`,
-              () => `${res}.set("X-Xhr", String(${req}.xhr))`
+              () => `${res}.set("X-Xhr", String(${req}.xhr))`,
+              () => `{ const { method, url: at } = ${req}; ${res}.set("X-Des", method + at) }`,
+              // more than once: a header skip granted by mistake is seen only by a header read
+              ...Array(3).fill(
+                  () => `{ const { headers } = ${req}; ${res}.set("X-Des-H", String(headers["x-fuzz"])) }`
+              ),
+              () => `{ const { path, ...rest } = ${req}; ${res}.set("X-Des-R", typeof rest) }`
           ]
         : [];
     const terminals = [
@@ -1179,18 +1193,28 @@ function drawProgram(rng, paramNames, id) {
     if (!leaves && chance(0.2)) {
         statements.push(pick(afters)());
     }
-    return { params: shape.params, statements };
+    // a third as a method, controller.list, whose source is not code on its own
+    return { params: shape.params, statements, method: chance(1 / 3) };
+}
+
+/**
+ * @param {{params: string, statements: string[], method?: boolean}} program
+ * @returns {string} the handler as an expression
+ */
+function programSource(program) {
+    const body = `{ ${program.statements.join("; ")}; }`;
+    return program.method ? `({ handle${program.params} ${body} }).handle` : `${program.params} => ${body}`;
 }
 
 /**
  * The handler a program stands for, built from its text: the compiler and the analysis then read
  * exactly what the plan prints.
  *
- * @param {{params: string, statements: string[]}} program
+ * @param {{params: string, statements: string[], method?: boolean}} program
  * @returns {Function}
  */
 function programFrom(program) {
-    return new Function(`return ${program.params} => { ${program.statements.join("; ")}; }`)();
+    return new Function(`return ${programSource(program)}`)();
 }
 
 /**
@@ -2232,8 +2256,7 @@ function routeToSource(owner, route) {
     // the lead runs first on the same registration, and it was left out of the printed case:
     // a rewrite of req.url or req.method there is what decided the answer, not the handler
     const lead = route.lead ? `lead-${route.lead}, ` : "";
-    const handler =
-        lead + (route.program ? `${route.program.params} => { ${route.program.statements.join("; ")}; }` : route.kind);
+    const handler = lead + (route.program ? programSource(route.program) : route.kind);
     const routePath =
         typeof route.path === "string" ? JSON.stringify(route.path) : `/${route.path.regex}/${route.path.flags}`;
     if (route.shape === "route") {

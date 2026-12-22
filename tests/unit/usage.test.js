@@ -118,14 +118,21 @@ test("what a single callback is allowed to do", () => {
         0
     );
 
-    // shapes the walk cannot even read: a class method's source does not parse alone, and a
-    // lying toString parses to something that is not a function
-    class Controller {
-        handle(req, res) {
-            res.send("hi");
-        }
-    }
-    assert.ok(callbackUsage(new Controller().handle) & UNKNOWN);
+    // shapes the walk cannot even read: a native function has no source, and a lying toString
+    // parses to something that is not a function
+    assert.ok(callbackUsage(((req, res) => res.send("hi")).bind(null)) & UNKNOWN);
+    assert.ok(
+        callbackUsage(
+            Object.getOwnPropertyDescriptor(
+                {
+                    get handle() {
+                        return 1;
+                    }
+                },
+                "handle"
+            ).get
+        ) & UNKNOWN
+    );
     const lying = (req, res) => res.send("hi");
     lying.toString = () => "42";
     assert.ok(callbackUsage(lying) & UNKNOWN);
@@ -156,6 +163,105 @@ test("what a single callback is allowed to do", () => {
     assert.equal(callbackUsage(express.urlencoded({ extended: false })), NEXT_PLAIN);
     // a type function sees the request itself, so the mark is withheld
     assert.ok(callbackUsage(express.json({ type: (req) => true })) & UNKNOWN);
+});
+
+test("a method is read as a function is", () => {
+    const secret = "x";
+    class Controller {
+        #count = 0;
+
+        list(req, res) {
+            res.json({ id: req.params.id, n: this.#count });
+        }
+
+        async search(req, res) {
+            res.json(await this.find(req.query.q));
+        }
+
+        static async *stream(req, res) {
+            yield res.send("hi");
+        }
+
+        [secret](req, res, next) {
+            next();
+        }
+
+        #hidden(req, res) {
+            res.send("hi");
+        }
+
+        get hidden() {
+            return this.#hidden;
+        }
+
+        agent(req, res) {
+            res.send(req.headers["user-agent"]);
+        }
+
+        parent(req, res) {
+            return super.toString(req);
+        }
+    }
+    const controller = new Controller();
+    assert.equal(callbackUsage(controller.list), 0);
+    assert.equal(callbackUsage(controller.search), QUERY);
+    assert.equal(callbackUsage(Controller.stream), 0);
+    assert.equal(callbackUsage(controller[secret]), NEXT_PLAIN);
+    // no name for it outside a class: not read, so not vouched for
+    assert.ok(callbackUsage(controller.hidden) & UNKNOWN);
+    assert.ok(callbackUsage(controller.agent) & UNKNOWN);
+    assert.ok(callbackUsage(controller.parent) & UNKNOWN);
+    // a method named as a keyword, and one whose brace is on its own line
+    assert.equal(callbackUsage({ get: (0, eval)("({ get(req, res)\n{ res.send('hi') } })").get }.get), 0);
+    assert.equal(callbackUsage({ delete(req, res) { res.end(); } }.delete), 0); // prettier-ignore
+});
+
+test("a destructured req is the members it takes", () => {
+    assert.equal(
+        callbackUsage((req, res) => {
+            const { body, params: p, method = "GET" } = req;
+            res.json({ body, p, method });
+        }),
+        0
+    );
+    assert.equal(
+        callbackUsage((req, res) => {
+            const {
+                query: { q }
+            } = req;
+            res.json(q);
+        }),
+        QUERY
+    );
+    for (const reads of [
+        (req, res) => {
+            const { headers } = req;
+            res.json(headers);
+        },
+        (req, res) => {
+            const { body, ...rest } = req;
+            res.json([body, rest]);
+        },
+        (req, res) => {
+            const { ["head" + "ers"]: h } = req;
+            res.json(h);
+        },
+        (req, res) => {
+            const { body = req.headers } = req;
+            res.json(body);
+        },
+        (req, res) => {
+            let body;
+            const alias = ({ body } = req);
+            res.json([body, alias]);
+        },
+        (req, res) => {
+            const [first] = req;
+            res.json(first);
+        }
+    ]) {
+        assert.ok(callbackUsage(reads) & UNKNOWN, String(reads));
+    }
 });
 
 test("an error handler is read with err in front", () => {
