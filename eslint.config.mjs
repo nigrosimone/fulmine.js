@@ -101,7 +101,8 @@ export default [
     {
         // V8 allocates in the old space a function written as the value of a property assignment, and
         // what it closes over stays until a full collection: per response it was 80 MB a process. The
-        // files left out assign once, at setup
+        // files left out assign once, at setup. V8 stopped in 162cbc14c1 (October 2026), this can go when
+        // the oldest Node supported has it: 22, 24 and 26 do not
         files: ["src/**/*.js"],
         ignores: ["src/cli.js", "src/router.js", "src/server-shape.js", "src/utils.js", "src/uws-route.js"],
         rules: {
