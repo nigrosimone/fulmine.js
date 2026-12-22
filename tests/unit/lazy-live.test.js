@@ -387,7 +387,6 @@ const LAZY_CASES = [
         allow: []
     },
     {
-        // forwarded reads req.headers
         name: "req.ip behind a trusted proxy",
         setup: (app) => {
             app.set("trust proxy", true);
@@ -396,7 +395,51 @@ const LAZY_CASES = [
         path: "/ip",
         init: { headers: { "x-forwarded-for": "10.0.0.1" } },
         expect: "10.0.0.1",
-        allow: ["headers"]
+        allow: []
+    },
+    {
+        name: "the getters that read one header",
+        setup: (app) => {
+            app.set("trust proxy", true);
+            app.get("/one", (req, res) =>
+                res.json([
+                    req.hostname,
+                    req.protocol,
+                    req.ips,
+                    req.xhr,
+                    req.range(10)[0],
+                    req.is("json"),
+                    req.accepts("json"),
+                    req.acceptsCharsets("utf-8"),
+                    req.acceptsEncodings("gzip"),
+                    req.acceptsLanguages("it")
+                ])
+            );
+        },
+        path: "/one",
+        init: {
+            headers: {
+                "x-forwarded-host": "a.b.c",
+                "x-forwarded-proto": "https",
+                "x-forwarded-for": "10.0.0.1",
+                "x-requested-with": "XMLHttpRequest",
+                range: "bytes=0-4",
+                accept: "application/json",
+                "accept-charset": "utf-8",
+                "accept-encoding": "gzip",
+                "accept-language": "it"
+            }
+        },
+        expect: '["a.b.c","https",["10.0.0.1"],true,{"start":0,"end":4},null,"json","utf-8","gzip","it"]',
+        allow: []
+    },
+    {
+        name: "a conditional request",
+        setup: (app) => app.get("/cond", (req, res) => res.set("ETag", '"b"').send("c")),
+        path: "/cond",
+        init: { headers: { "if-none-match": '"a"' } },
+        expect: "c",
+        allow: []
     },
     {
         name: "req.get",
@@ -413,14 +456,13 @@ const LAZY_CASES = [
         allow: []
     },
     {
-        // accepts reads req.headers
         name: "res.format",
         setup: (app) =>
             app.get("/fmt", (req, res) => res.format({ json: () => res.json({ a: 1 }), default: () => res.send("d") })),
         path: "/fmt",
         init: { headers: { accept: "application/json" } },
         expect: '{"a":1}',
-        allow: ["headers"]
+        allow: []
     },
     {
         name: "an attachment",

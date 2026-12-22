@@ -30,7 +30,7 @@ const parseQuery = require("./parse-query.js");
 const { isIP } = require("node:net");
 const { LazyReadable } = require("./lazy-readable.js");
 const {
-    asMessage,
+    messageWith,
     formatIPv6,
     isMappedIPv4,
     mapsIPv4Peer,
@@ -722,7 +722,8 @@ module.exports = class Request extends LazyReadable {
      * @returns {string|undefined}
      */
     _foldedHeader(name) {
-        if (this.#cachedHeaders !== null) {
+        // not only null: headers assigned to undefined are built again, as the getter does
+        if (this.#cachedHeaders) {
             return /** @type {string|undefined} */ (this.#cachedHeaders[name]);
         }
         const entries = this.#rawHeadersEntries;
@@ -878,7 +879,7 @@ module.exports = class Request extends LazyReadable {
         const trust = this.app._hot().trustProxyFn;
         // parsedIp is connection.remoteAddress without the socket stand-in
         const isTrusted = !!(trust && trust(this.parsedIp, 0));
-        const rawHeader = (isTrusted && this.headers["x-forwarded-host"]) || this.headers["host"];
+        const rawHeader = (isTrusted && this._foldedHeader("x-forwarded-host")) || this._foldedHeader("host");
         let host = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
 
         if (typeof host !== "string" || !host) return;
@@ -952,12 +953,16 @@ module.exports = class Request extends LazyReadable {
     }
 
     /**
-     * Headers and peer for proxy-addr: the request itself would build the socket, which reads the port.
+     * The one header and the peer proxy-addr reads: the request itself would build req.headers and the
+     * socket, which reads the port.
      *
      * @returns {import("http").IncomingMessage}
      */
     #forwardedView() {
-        return /** @type {any} */ ({ headers: this.headers, socket: { remoteAddress: this.parsedIp } });
+        return /** @type {any} */ ({
+            headers: { "x-forwarded-for": this._foldedHeader("x-forwarded-for") },
+            socket: { remoteAddress: this.parsedIp }
+        });
     }
 
     /**
@@ -1000,7 +1005,7 @@ module.exports = class Request extends LazyReadable {
         if (!trust(this.parsedIp, 0)) {
             return proto;
         }
-        const header = /** @type {string|undefined} */ (this.headers["x-forwarded-proto"]) || proto;
+        const header = this._foldedHeader("x-forwarded-proto") || proto;
         const index = header.indexOf(",");
 
         return index !== -1 ? header.slice(0, index).trim() : header.trim();
@@ -1176,7 +1181,7 @@ module.exports = class Request extends LazyReadable {
      * @returns {boolean}
      */
     get xhr() {
-        const val = this.headers?.["x-requested-with"];
+        const val = this._foldedHeader("x-requested-with");
         return typeof val === "string" && val.toLowerCase() === "xmlhttprequest";
     }
 
@@ -1324,16 +1329,25 @@ module.exports = class Request extends LazyReadable {
                     return false;
                 }
             }
-            // fresh's own first test, before its object is built
-            const reqHeaders = this.headers;
-            if (!reqHeaders["if-none-match"] && !reqHeaders["if-modified-since"]) {
+            // fresh's own first test, before its objects are built
+            const noneMatch = this._foldedHeader("if-none-match");
+            const modifiedSince = this._foldedHeader("if-modified-since");
+            if (!noneMatch && !modifiedSince) {
                 return false;
             }
             const resHeaders = this.res.headers;
-            return fresh(reqHeaders, {
-                etag: resHeaders["etag"],
-                "last-modified": resHeaders["last-modified"]
-            });
+            // the three names fresh reads
+            return fresh(
+                {
+                    "if-none-match": noneMatch,
+                    "if-modified-since": modifiedSince,
+                    "cache-control": this._foldedHeader("cache-control")
+                },
+                {
+                    etag: resHeaders["etag"],
+                    "last-modified": resHeaders["last-modified"]
+                }
+            );
         }
         return false;
     }
@@ -1379,7 +1393,9 @@ module.exports = class Request extends LazyReadable {
      *   acceptable type when called with no arguments
      */
     accepts(...types) {
-        return accepts()(asMessage(this)).types(.../** @type {string[]} */ (types));
+        return accepts()(messageWith({ accept: this._foldedHeader("accept") })).types(
+            .../** @type {string[]} */ (types)
+        );
     }
 
     /**
@@ -1388,7 +1404,9 @@ module.exports = class Request extends LazyReadable {
      * @returns {string|string[]|false}
      */
     acceptsCharsets(...charsets) {
-        return accepts()(asMessage(this)).charsets(.../** @type {string[]} */ (charsets));
+        return accepts()(messageWith({ "accept-charset": this._foldedHeader("accept-charset") })).charsets(
+            .../** @type {string[]} */ (charsets)
+        );
     }
 
     /**
@@ -1397,7 +1415,9 @@ module.exports = class Request extends LazyReadable {
      * @returns {string|string[]|false}
      */
     acceptsEncodings(...encodings) {
-        return accepts()(asMessage(this)).encodings(.../** @type {string[]} */ (encodings));
+        return accepts()(messageWith({ "accept-encoding": this._foldedHeader("accept-encoding") })).encodings(
+            .../** @type {string[]} */ (encodings)
+        );
     }
 
     /**
@@ -1406,7 +1426,9 @@ module.exports = class Request extends LazyReadable {
      * @returns {string|string[]|false}
      */
     acceptsLanguages(...languages) {
-        return accepts()(asMessage(this)).languages(.../** @type {string[]} */ (languages));
+        return accepts()(messageWith({ "accept-language": this._foldedHeader("accept-language") })).languages(
+            .../** @type {string[]} */ (languages)
+        );
     }
 
     /**
@@ -1448,15 +1470,20 @@ module.exports = class Request extends LazyReadable {
      *   is no body to have a type
      */
     is(types) {
+        const message = messageWith({
+            "transfer-encoding": this._foldedHeader("transfer-encoding"),
+            "content-length": this._foldedHeader("content-length"),
+            "content-type": this._foldedHeader("content-type")
+        });
         if (Array.isArray(types)) {
-            return typeis()(asMessage(this), types);
+            return typeis()(message, types);
         }
 
         if (arguments.length === 1) {
-            return typeis()(asMessage(this), [types]);
+            return typeis()(message, [types]);
         }
 
-        return typeis()(asMessage(this), [...arguments]);
+        return typeis()(message, [...arguments]);
     }
 
     /**
@@ -1468,7 +1495,7 @@ module.exports = class Request extends LazyReadable {
      *   -2 when malformed, or undefined when there is no Range header
      */
     range(size, options) {
-        const range = this.headers["range"];
+        const range = this._foldedHeader("range");
         if (!range) return;
         return parseRange(size, range, options);
     }

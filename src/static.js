@@ -332,7 +332,7 @@ function serveStatic(root, options) {
         if (options.preCompressed && !rawPath.endsWith("/") && !req.endsWithSlash) {
             twin = pickPrecompressed(
                 filePath,
-                req.headers["accept-encoding"],
+                req._foldedHeader("accept-encoding"),
                 twinTtl,
                 req.app._settings["stat cache ms"]
             );
@@ -435,7 +435,7 @@ function serveStatic(root, options) {
                 twin ??
                 pickPrecompressed(
                     filePath,
-                    req.headers["accept-encoding"],
+                    req._foldedHeader("accept-encoding"),
                     twinTtl,
                     req.app._settings["stat cache ms"]
                 );

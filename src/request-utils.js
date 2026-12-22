@@ -21,10 +21,10 @@ const { isIP } = require("node:net");
 
 /** @typedef {import("./request.js")} Request */
 
-// accepts, type-is, proxy-addr and fresh declare a node IncomingMessage but read only .headers off
-// it. This request is not one, so it is passed as itself and the declared type is stepped around.
-/** @param {Request} req @returns {import("http").IncomingMessage} */
-const asMessage = (req) => /** @type {import("http").IncomingMessage} */ (/** @type {unknown} */ (req));
+// accepts and type-is declare a node IncomingMessage but read two or three names off .headers. They
+// get those alone, so req.headers is not built for them
+/** @param {Record<string, string|undefined>} headers @returns {import("http").IncomingMessage} */
+const messageWith = (headers) => /** @type {import("http").IncomingMessage} */ (/** @type {unknown} */ ({ headers }));
 
 /**
  * Writes an address like node's socket.remoteAddress, which is inet_ntop and so RFC 5952: leading
@@ -284,7 +284,7 @@ function isByteCount(value) {
 }
 
 module.exports = {
-    asMessage,
+    messageWith,
     formatIPv6,
     isMappedIPv4,
     mapsIPv4Peer,
