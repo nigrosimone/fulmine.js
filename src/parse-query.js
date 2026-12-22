@@ -27,6 +27,34 @@ const { unescape } = require("querystring");
 const fastDecode = require("fast-decode-uri-component");
 
 const plusRegex = /\+/g;
+const OPEN_BRACKET = /%5B/gi;
+const CLOSE_BRACKET = /%5D/gi;
+
+/**
+ * A text with a broken percent sequence as qs leaves it: literal, but the brackets are decoded before.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function undecoded(text) {
+    return text.replace(OPEN_BRACKET, "[").replace(CLOSE_BRACKET, "]");
+}
+
+/**
+ * Whether a "]", written or escaped, is right before this index.
+ *
+ * @param {string} input
+ * @param {number} index
+ * @returns {boolean}
+ */
+function afterCloseBracket(input, index) {
+    const last = input.charCodeAt(index - 1);
+    // "]", or the "D" of a "%5D" in either case
+    return (
+        last === 93 ||
+        ((last === 68 || last === 100) && input.charCodeAt(index - 2) === 53 && input.charCodeAt(index - 3) === 37)
+    );
+}
 
 // The result: nothing of Object.prototype is reachable, as on Object.create(null), but V8 keeps its
 // properties fast where Object.create(null) starts in dictionary mode, a for-in over the query
@@ -47,7 +75,8 @@ Object.defineProperty(QueryObject.prototype, inspect.custom, {
  * `capture` collects the decoded pairs flat so `get query` can replay them, a repeated key marks it
  * invalid. `separatorLimit` is body-parser's parameterCount: over it the overflow flag is set and
  * the caller answers 413. `qsRules` is qs at depth 0 instead: a broken sequence leaves the whole
- * text literal, an empty name and "__proto__" are dropped.
+ * text literal, an empty name and "__proto__" are dropped. Two shapes set the qsOnly flag and stop,
+ * the caller asks qs: a second "=" after a "]", which can end the name, and a "[name]", which qs strips.
  *
  * @param {string} input
  * @param {string[] & {invalid?: boolean}} [capture]
@@ -59,6 +88,9 @@ function parseQuery(input, capture, separatorLimit, qsRules) {
     const result = new QueryObject();
     if (separatorLimit !== undefined) {
         parseQuery.overflow = false;
+    }
+    if (qsRules) {
+        parseQuery.qsOnly = false;
     }
 
     if (typeof input !== "string") {
@@ -110,7 +142,7 @@ function parseQuery(input, capture, separatorLimit, qsRules) {
                     key = key.replace(plusRegex, " ");
                 }
                 if (shouldDecodeKey) {
-                    key = fastDecode(key) ?? (qsRules ? key : unescape(key));
+                    key = fastDecode(key) ?? (qsRules ? undecoded(key) : unescape(key));
                 }
                 if (hasBothKeyValuePair) {
                     value = input.slice(equalityIndex + 1, i);
@@ -118,10 +150,18 @@ function parseQuery(input, capture, separatorLimit, qsRules) {
                         value = value.replace(plusRegex, " ");
                     }
                     if (shouldDecodeValue) {
-                        value = fastDecode(value) ?? (qsRules ? value : unescape(value));
+                        value = fastDecode(value) ?? (qsRules ? undecoded(value) : unescape(value));
                     }
                 }
-                lands = !qsRules || (key !== "" && key !== "__proto__");
+                if (qsRules) {
+                    lands = key !== "" && key !== "__proto__";
+                    // the "[" can be escaped, so "%" is asked too
+                    c = input.charCodeAt(startingIndex + 1);
+                    if ((c === 91 || c === 37) && key[0] === "[" && key.endsWith("]")) {
+                        parseQuery.qsOnly = true;
+                        return result;
+                    }
+                }
             }
 
             if (lands) {
@@ -160,6 +200,10 @@ function parseQuery(input, capture, separatorLimit, qsRules) {
             if (equalityIndex <= startingIndex) {
                 equalityIndex = i;
             } else {
+                if (qsRules && afterCloseBracket(input, i)) {
+                    parseQuery.qsOnly = true;
+                    return result;
+                }
                 // a second '=' belongs to the value and needs decoding
                 shouldDecodeValue = true;
             }
@@ -183,6 +227,8 @@ function parseQuery(input, capture, separatorLimit, qsRules) {
 
 // whether the last limited call hit its separator limit, see the parameter's doc
 parseQuery.overflow = false;
+// whether the last call under qsRules met a shape only qs can read
+parseQuery.qsOnly = false;
 
 module.exports = parseQuery;
 module.exports.QueryObject = QueryObject;

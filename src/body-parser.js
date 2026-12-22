@@ -1081,14 +1081,17 @@ const urlencoded = createBodyParser(
             const extended = typeof options.extended !== "undefined" ? options.extended : false;
             // qs alone knows a charset other than utf-8 and the sentinel options
             const needsQs = encoding !== "utf-8" || options.charsetSentinel || options.interpretNumericEntities;
-            if (!extended && !needsQs) {
+            let parsedHere = !extended && !needsQs;
+            if (parsedHere) {
                 // the vendored parser, the limit enforced inside its scan
                 const parsed = parseQuery(body, undefined, options.parameterLimit, true);
                 if (parseQuery.overflow === true) {
                     return next(Object.assign(bodyError("too many parameters", 413, "parameters.too.many"), { body }));
                 }
                 req.body = parsed;
-            } else {
+                parsedHere = !parseQuery.qsOnly;
+            }
+            if (!parsedHere) {
                 const count = parameterCount(body, /** @type {number} */ (options.parameterLimit));
                 if (count === undefined) {
                     return next(Object.assign(bodyError("too many parameters", 413, "parameters.too.many"), { body }));
