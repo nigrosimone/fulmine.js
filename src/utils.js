@@ -54,12 +54,13 @@ const EMPTY_REGEX = new RegExp(``);
 // what express hands qs: allowPrototypes keeps a "constructor" key, inert on the null prototype below
 const QUERY_QS_OPTIONS = { allowPrototypes: true };
 
-// what only qs reads: a bracket or a dot, also as an escape in either case. A "]" alone counts, "a]=b" is a key to qs
-const NEEDS_QS = /[[\].]|%(?:5[bd]|2e)/i;
+// what only qs reads: a bracket, also as an escape in either case. A "]" alone counts, "a]=b" is a key
+// to qs. A dot is not: allowDots is off, and "v=1.5" or an email went there for nothing
+const NEEDS_QS = /[[\]]|%5[bd]/i;
 
 /**
  * The "extended" parser, qs, without paying for qs where it cannot be needed: a short query with no
- * bracket and no dot goes through fast-querystring, several times quicker, same answer.
+ * bracket goes through fast-querystring, several times quicker, same answer.
  *
  * @param {string} query the query string, without the leading "?"
  * @param {{arrayLimit?: number}} [options] passed through to qs when it is used

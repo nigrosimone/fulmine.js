@@ -1,7 +1,7 @@
 // the extended parser answers what qs answers, including the shapes the shortcut used to guess at
 // INSPECT
 //
-// The extended parser sends short queries with no bracket and no dot to a faster parser, which is
+// The extended parser sends short queries with no bracket to a faster parser, which is
 // only sound where the two agree. They disagree on two shapes: an empty name, which fast parsing
 // keeps as a pair and qs drops, and "__proto__", which qs never lets through. Both go the slow way
 // now. The same function parses an extended urlencoded body, so that is checked here too.
@@ -39,6 +39,12 @@ app.listen(13333, async () => {
         "a%5Bb%5D=1",
         "a%5bb%5d=1",
         "a%5bb%5D[c]=1",
+        // a dot is a character like the others, in a name and in a value
+        "v=1.5&mail=a.b@c.it",
+        "a.b=1&a.c=2&.=3&a.=4&.a=5",
+        "a%2Eb=1&a%2eb=2",
+        "a.b[c.d]=1&a[b].c=2",
+        "__proto__.x=1&a.__proto__=2",
         // a "]" with no "[" still ends the name, and one after a broken escape is still read
         "x=a]=b",
         "x]=1&y=2",
