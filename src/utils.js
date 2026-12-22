@@ -54,6 +54,9 @@ const EMPTY_REGEX = new RegExp(``);
 // what express hands qs: allowPrototypes keeps a "constructor" key, inert on the null prototype below
 const QUERY_QS_OPTIONS = { allowPrototypes: true };
 
+// what only qs reads: a bracket or a dot, also as an escape in either case. A "]" alone counts, "a]=b" is a key to qs
+const NEEDS_QS = /[[\].]|%(?:5[bd]|2e)/i;
+
 /**
  * The "extended" parser, qs, without paying for qs where it cannot be needed: a short query with no
  * bracket and no dot goes through fast-querystring, several times quicker, same answer.
@@ -73,13 +76,7 @@ function fastQueryParse(query, options) {
         for (let i = query.indexOf("&"); i !== -1; i = query.indexOf("&", i + 1)) {
             separators++;
         }
-        if (
-            separators < (options?.arrayLimit ?? 20) &&
-            !query.includes("[") &&
-            !query.includes("%5B") &&
-            !query.includes(".") &&
-            !query.includes("%2E")
-        ) {
+        if (separators < (options?.arrayLimit ?? 20) && !NEEDS_QS.test(query)) {
             return parseQuery(query, undefined, undefined, true);
         }
     }

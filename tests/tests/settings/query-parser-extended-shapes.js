@@ -35,6 +35,15 @@ app.listen(13333, async () => {
         "a&".repeat(20) + "a",
         "a=%41%ZZ",
         "a[b][c]=1",
+        // an escaped bracket is a bracket in either case
+        "a%5Bb%5D=1",
+        "a%5bb%5d=1",
+        "a%5bb%5D[c]=1",
+        // a "]" with no "[" still ends the name, and one after a broken escape is still read
+        "x=a]=b",
+        "x]=1&y=2",
+        "%%5d=1",
+        "x%5D=1",
         // the names that live on Object.prototype: express asks qs to keep them, and req.query has
         // no prototype for them to reach
         "constructor=1",
