@@ -80,6 +80,15 @@ const BUDGET = {
         onAborted: 1,
         writeHeader: 1
     },
+    "POST /lite/7": {
+        collectBody: 1,
+        end: 1,
+        getHeader: 2,
+        getParameter: 1,
+        getQuery: 1,
+        onAborted: 1,
+        writeHeader: 1
+    },
     "GET /async": { cork: 1, end: 1, getHeader: 5, onAborted: 1, writeHeader: 1 },
     "GET /chunks-later": { cork: 3, endWithoutBody: 1, getHeader: 5, onAborted: 1, write: 2, writeHeader: 1 },
     "GET /mw/x": { end: 1, getHeader: 5, writeHeader: 1 },
@@ -141,7 +150,7 @@ test("µWS is asked for nothing a request does not need", { skip: otherRuntime }
     );
     assert.deepStrictEqual(
         callers(counts, "collectBody"),
-        ["POST /echo", "POST /form", "POST /text"],
+        ["POST /echo", "POST /form", "POST /text", "POST /lite/7"],
         "collectBody only for a body within the limit"
     );
     assert.deepStrictEqual(
@@ -149,6 +158,7 @@ test("µWS is asked for nothing a request does not need", { skip: otherRuntime }
         [],
         "header names go to getHeader as Buffers, a string one costs twice the read"
     );
+    assert.deepStrictEqual(callers(counts, "getParameter with a string name"), [], "and so the name of a parameter");
     // the whole table: a call that grows, or appears, is named in the diff
     assert.deepStrictEqual(counts, BUDGET);
 });

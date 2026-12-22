@@ -56,6 +56,17 @@ const TEXT = "text/plain; charset=utf-8";
 const JSON_UTF8 = "application/json; charset=utf-8";
 const OCTET = "application/octet-stream";
 
+/**
+ * A name for getHeader or getParameter. µWS converts a string on every call and reads a Buffer as it
+ * is, half the cost, so the names are converted when the route is made.
+ *
+ * @param {string} name
+ * @returns {Buffer}
+ */
+const bytesOf = (name) => Buffer.from(name);
+
+const CONTENT_LENGTH = bytesOf("content-length");
+
 // as express.text() and express.json()
 const DEFAULT_LIMIT = 100 * 1024;
 
@@ -795,14 +806,15 @@ function isMultipart(type) {
  *
  * @param {any} req
  * @param {string[]} names
+ * @param {Buffer[]} nameBytes the same names, see bytesOf
  * @returns {Record<string, string>|null} null when one does not decode
  */
-function readParams(req, names) {
+function readParams(req, names, nameBytes) {
     /** @type {any} */
     const params = { __proto__: null };
     for (let i = 0; i < names.length; i++) {
         const name = names[i];
-        const value = req.getParameter(name);
+        const value = req.getParameter(nameBytes[i]);
         if (value.indexOf("%") === -1) {
             params[name] = value;
             continue;
@@ -881,8 +893,8 @@ function keep(route, req) {
     } else if (route.keepHeaders !== null) {
         /** @type {Record<string, string>} */
         const headers = {};
-        for (const name of route.keepHeaders) {
-            headers[name] = req.getHeader(name);
+        for (let i = 0; i < route.keepHeaders.length; i++) {
+            headers[route.keepHeaders[i]] = req.getHeader(route.keepHeaderBytes[i]);
         }
         kept.headers = headers;
     }
@@ -929,6 +941,7 @@ function makeLiteRoute(method, path, options, handler) {
         .split("/")
         .filter((segment) => segment.startsWith(":"))
         .map((segment) => internalized(segment.slice(1)));
+    const nameBytes = names.map(bytesOf);
     const wantedHeaders = options.headers === undefined ? false : options.headers;
     if (typeof wantedHeaders !== "boolean" && !Array.isArray(wantedHeaders)) {
         throw new TypeError("app.uwsLite() option headers must be an array of names, true for all of them, or false");
@@ -956,6 +969,7 @@ function makeLiteRoute(method, path, options, handler) {
         keepUrl: options.url === true || use.length !== 0,
         keepAll,
         keepHeaders: headers,
+        keepHeaderBytes: headers === null ? null : headers.map(bytesOf),
         // null: all of them are kept
         keptHeader: keepAll ? null : new Set(headers)
     };
@@ -966,7 +980,7 @@ function makeLiteRoute(method, path, options, handler) {
     /** @type {(res: any, req: any) => void} */
     const uws = (res, req) => {
         const rawQuery = req.getQuery();
-        const params = hasParams ? readParams(req, names) : NO_PARAMS;
+        const params = hasParams ? readParams(req, names, nameBytes) : NO_PARAMS;
         const encoding = compress === null ? "" : compress.negotiate(req);
         const request = new LiteRequest(req, route, rawQuery, params ?? NO_PARAMS, keeps ? keep(route, req) : null);
         const response = new LiteResponse(res, request, encoding);
@@ -980,7 +994,7 @@ function makeLiteRoute(method, path, options, handler) {
         } else if (multipart && !isMultipart(request.get("content-type"))) {
             // as express.multipart(): another type is not read, and req.body stays undefined
             start(res, request, response);
-        } else if (Number(req.getHeader("content-length")) > limit) {
+        } else if (Number(req.getHeader(CONTENT_LENGTH)) > limit) {
             // as raw-body, refused before reading: collectBody reads up to the limit first, a MB per
             // client under a flood
             request._req = null;

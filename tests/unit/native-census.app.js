@@ -33,8 +33,8 @@ function count(instance, countsOf) {
             if (counts) {
                 counts[name] = (counts[name] ?? 0) + 1;
                 // a name crossing as a string is converted on every call, a Buffer is read as it is
-                if (name === "getHeader" && typeof args[0] === "string") {
-                    counts["getHeader with a string name"] = (counts["getHeader with a string name"] ?? 0) + 1;
+                if ((name === "getHeader" || name === "getParameter") && typeof args[0] === "string") {
+                    counts[`${name} with a string name`] = (counts[`${name} with a string name`] ?? 0) + 1;
                 }
             }
             return original.apply(this, args);
@@ -114,6 +114,10 @@ app.get("/parsed", (req, res) => res.send(String(req.body)));
 // files
 app.get("/file", (req, res) => res.sendFile(path.join(files, "small.txt")));
 app.use("/static", express.static(files));
+// what a raw route declares it reads
+app.uwsLite("post", "/lite/:id", { body: "json", headers: ["x-one"] }, (req, res) =>
+    res.json({ id: req.params.id, one: req.headers["x-one"], body: req.body })
+);
 // later, chained, mounted, failing
 app.get("/chunks-later", (req, res) => {
     setTimeout(() => {
@@ -187,6 +191,7 @@ const ASKED = [
     ],
     ["GET /file", "app", "GET /file HTTP/1.1"],
     ["GET /static/small.txt", "app", "GET /static/small.txt HTTP/1.1"],
+    ["POST /lite/7", "app", 'POST /lite/7 HTTP/1.1\r\nX-One: 1\r\nContent-Length: 7\r\n\r\n{"a":1}'],
     ["GET /async", "app", "GET /async HTTP/1.1"],
     ["GET /chunks-later", "app", "GET /chunks-later HTTP/1.1"],
     ["GET /mw/x", "app", "GET /mw/x HTTP/1.1"],
