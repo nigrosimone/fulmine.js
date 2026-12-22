@@ -118,7 +118,7 @@ test("the response wrapper's edges: empty end, bare endWithoutBody, aborted tryE
     assert.equal(new DataView(res.getRemoteAddress()).getUint16(14), 1);
 });
 
-test("a string body goes to node as it is, counted in utf-8 bytes; a Buffer is still copied", () => {
+test("a string or a Buffer goes to node as it is, counted in bytes; an ArrayBuffer is wrapped", () => {
     const passed = [];
     const fakeRes = /** @type {any} */ ({
         headersSent: false,
@@ -137,9 +137,7 @@ test("a string body goes to node as it is, counted in utf-8 bytes; a Buffer is s
 
     const chunk = Buffer.from("bytes");
     res.write(chunk);
-    const copy = passed.pop();
-    assert.notEqual(copy, chunk);
-    assert.equal(copy.toString(), "bytes");
+    assert.strictEqual(passed.pop(), chunk);
     assert.equal(res.getWriteOffset(), 9);
 
     // the sized path ends once the bytes, not the characters, reach the total
@@ -149,4 +147,8 @@ test("a string body goes to node as it is, counted in utf-8 bytes; a Buffer is s
     res.end("è");
     assert.strictEqual(passed.pop(), "è");
     assert.equal(res.getWriteOffset(), 14);
+
+    res.write(new Uint8Array([104, 105]).buffer);
+    assert.equal(passed.pop().toString(), "hi");
+    assert.equal(res.getWriteOffset(), 16);
 });

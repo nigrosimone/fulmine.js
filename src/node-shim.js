@@ -125,14 +125,14 @@ function toArrayBuffer(chunk) {
 }
 
 /**
- * A body chunk as node's write takes it: a string goes as it is and node encodes it once, with
- * the head, anything else is copied as toArrayBuffer does.
+ * A body chunk as node's write takes it: a string or a Buffer goes as it is, node encodes the one
+ * once, with the head, and on Express does not copy the other either.
  *
  * @param {ArrayBuffer|Buffer|string} chunk
  * @returns {Buffer|string}
  */
 function toNodeChunk(chunk) {
-    return typeof chunk === "string" ? chunk : Buffer.from(toArrayBuffer(chunk));
+    return typeof chunk === "string" || Buffer.isBuffer(chunk) ? chunk : Buffer.from(toArrayBuffer(chunk));
 }
 
 /** @param {Buffer|string} chunk */
