@@ -1,5 +1,28 @@
 # Changelog
 
+## [5.34.7](https://github.com/nigrosimone/fulmine.js/compare/v5.34.6...v5.34.7) (2026-12-22)
+
+### Bug Fixes
+
+* **body-parser:** urlencoded without extended splits a name at ]= and strips [name], as qs does ([0c43d1c](https://github.com/nigrosimone/fulmine.js/commit/0c43d1cbf51cf6cfd62c5e0561e00038a4337927))
+* **query:** with the extended parser a lowercase %5b, and a ] with no [, are read as qs reads them ([cf85444](https://github.com/nigrosimone/fulmine.js/commit/cf854447db4b121e0830e63619b98bf2ac73b54d))
+
+### Performance Improvements
+
+* **compression:** response hooks stay out of V8's old space, 170 to 90 MB a process and +15% rps on json with brotli ([191d5e6](https://github.com/nigrosimone/fulmine.js/commit/191d5e6809c20184ad4d00a572bf8b7d80297f99))
+* **node-shim:** a Buffer body goes to node as it is, without a copy, -10% instructions on 16 KB ([72a5030](https://github.com/nigrosimone/fulmine.js/commit/72a5030726c7d8a1297917fa16c13bc5a1589179))
+* **node-shim:** over HTTP/2 the head goes to the stream in one call, -9% to -14% instructions, unread uploads close ([d4039ee](https://github.com/nigrosimone/fulmine.js/commit/d4039ee7fcbf8cd116f1fa88d8d778ffe3663c76))
+* **query:** with the extended parser a dot does not need qs, -46% instructions on a query with decimals or an email ([40aa457](https://github.com/nigrosimone/fulmine.js/commit/40aa457ec3499521f7efdd5b7d2a038e7dce8ee0))
+* **req:** req.query with the extended parser is not copied a second time, -6.6% instructions ([5802eb1](https://github.com/nigrosimone/fulmine.js/commit/5802eb1ef92f8b263b84695738ce14c39e1b4cab))
+* **req:** the getters that need one header read that one, req.headers is not built (-15% to -20% instructions) ([ace7e42](https://github.com/nigrosimone/fulmine.js/commit/ace7e42707720d78dcb87477e2f2116ac29e7b7e))
+* **response:** res.cookie without options makes one object less ([6180e63](https://github.com/nigrosimone/fulmine.js/commit/6180e638a13ad0c531cff66e1cf994f88975ef30))
+* **response:** setHeaders reads the names into the Set without an array between ([2da6d23](https://github.com/nigrosimone/fulmine.js/commit/2da6d23e37a94ce8446b4ca17cd3fc24303229a0))
+* **response:** the options of a range request are made once ([dd6c061](https://github.com/nigrosimone/fulmine.js/commit/dd6c06101b8558229c7afad4a6978d300306acec))
+* **router:** one character is asked before the regex of a route, -11% instructions on a 404 past twenty mounted routers ([d6fc178](https://github.com/nigrosimone/fulmine.js/commit/d6fc1780730390aaa2a2843c2caabd8391906630))
+* **static:** a missing file under fallthrough makes no fs error, -60% instructions on the api route behind it ([93283db](https://github.com/nigrosimone/fulmine.js/commit/93283dbca9993db22b584ce3dc674ec4ed67c4c2))
+* **usage:** a controller method and a destructured req are analysed too, -46% instructions when no header is read ([49442ef](https://github.com/nigrosimone/fulmine.js/commit/49442ef74ac0d7f8d105c1b48c6e88eee560845d))
+* **uws-lite:** header and parameter names go to uWS as Buffers, -3% instructions on a route that reads four ([d60bf3d](https://github.com/nigrosimone/fulmine.js/commit/d60bf3dd5cdd9642fbaa2a275172d30c337469b1))
+
 ## [5.34.6](https://github.com/nigrosimone/fulmine.js/compare/v5.34.5...v5.34.6) (2026-12-18)
 
 ### Bug Fixes
