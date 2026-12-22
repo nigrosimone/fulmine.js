@@ -1104,9 +1104,8 @@ module.exports = class Request extends LazyReadable {
      */
     get query() {
         const qp = this.app._hot().queryParserFn;
-        // the vendored default already answers a QueryObject, any other parser is copied onto
-        // one. A parser of the application's own gets what express hands it, parseurl's query:
-        // null with no "?", the text after it otherwise, "" included
+        // a parser of the application's own gets what express hands it, parseurl's query: null with
+        // no "?", the text after it otherwise, "" included
         if (!qp) {
             return new parseQuery.QueryObject();
         }
@@ -1141,7 +1140,7 @@ module.exports = class Request extends LazyReadable {
         this._querySnapRaw = this._rawQuery;
         this._querySnap = false;
         if (qp === fastQueryParse) {
-            return Object.assign(new parseQuery.QueryObject(), fastQueryParse(this._rawQuery));
+            return fastQueryParse(this._rawQuery);
         }
         // the application's own parser answers as it likes, an array or a class of its own
         return qp(this.urlQuery === "" ? null : this._rawQuery);
