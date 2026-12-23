@@ -18,11 +18,13 @@ if (!date || !data.rounds?.name || !data.current?.cpu) throw new Error("Missing 
 // Metadata is keyed by the displayed name, which can differ from the lowercase URL slug.
 // The board includes tuned entries too, while the default view and the badges use standard ones.
 const rows = [];
+const ranked = [];
 const cell =
     /<tr><td class="n[^"]*">\d+<\/td><td><a href="\/frameworks\/([^/]+)\/">([^<]*)<\/a><\/td><td class="sb-lang">([^<]*)<\/td><td class="n">(\d+)<\/td>/g;
 for (const [, slug, name, lang, score] of html.matchAll(cell)) {
     const meta = data.meta[name];
     if (!meta?.mode) throw new Error(`Missing HttpArena configuration for ${name}`);
+    if (lang === "JS" || lang === "TS") ranked.push({ slug, name, score: Number(score), meta });
     if (meta.mode === "standard") rows.push({ slug, lang, score: Number(score) });
 }
 rows.sort((a, b) => b.score - a.score);
@@ -35,6 +37,33 @@ if (rows.length < 50 || !us || !["express", "fastify"].every((slug) => rows.some
 const js = rows.filter((row) => row.lang === us.lang);
 // the rank in the chart's JavaScript view, which counts TypeScript too
 rows.filter((row) => row.lang === "JS" || row.lang === "TS").forEach((row, i) => (row.jsRank = i + 1));
+
+// The home page compares with the well-known frameworks that run on Node.js: the ones the board calls
+// flagship, its tier for production-proven, and not emerging or experimental. One with several entries
+// (hapi and hapi-tuned) is its best composite, tuned or not.
+const names = {
+    express: "Express",
+    fastify: "Fastify",
+    h3: "H3",
+    hono: "Hono",
+    koa: "Koa",
+    nestjs: "NestJS"
+};
+const best = new Map();
+for (const entry of ranked.sort((a, b) => b.score - a.score)) {
+    if (entry.meta.type !== "flagship") continue;
+    // the board names Bun's engine either way
+    if (entry.meta.engine === "bun" || entry.meta.engine === "jsc") continue;
+    const framework = entry.slug.replace(/^node-|-(?:bun|node|deno|uws|tuned)$/g, "");
+    if (framework.startsWith("fulmine.js") || best.has(framework)) continue;
+    best.set(framework, entry);
+}
+const rivals = [...best].map(([framework, { slug, name, meta }]) => ({
+    slug,
+    entry: name,
+    name: names[framework] ?? framework,
+    tuned: meta.mode === "tuned"
+}));
 
 function convert(value, scales) {
     const match = /^(\d+(?:\.\d+)?)\s*([a-zA-Z]+)$/.exec(value);
@@ -53,7 +82,7 @@ const workloads = [
     ["json-tls", "JSON over TLS", 4096],
     ["static-tls", "Static files over TLS", 1024]
 ];
-// Fastify subscribes to fewer profiles than Express: a workload it does not run is null for it.
+// Most frameworks subscribe to fewer profiles than Express: a workload one does not run is null for it.
 const profiles = workloads.map(([slug, label, connections]) => {
     const key = `${slug}-${connections}`;
     const metrics = (name, required = true) => {
@@ -71,8 +100,7 @@ const profiles = workloads.map(([slug, label, connections]) => {
         label,
         connections,
         fulmine: metrics("fulmine.js"),
-        express: metrics("express"),
-        fastify: metrics("fastify", false)
+        rivals: Object.fromEntries(rivals.map(({ slug, entry }) => [slug, metrics(entry, slug === "express")]))
     };
 });
 
@@ -84,6 +112,7 @@ const snapshot = {
     rank: us.rank,
     jsRank: js.indexOf(us) + 1,
     jsTotal: js.length,
+    rivals: rivals.map(({ entry: _entry, ...rival }) => rival),
     profiles,
     rows
 };

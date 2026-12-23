@@ -19,21 +19,22 @@ const metrics = {
 };
 type Metric = keyof typeof metrics;
 const metric = ref<Metric>("rps");
-const rivals = { express: "Express", fastify: "Fastify" };
-type Rival = keyof typeof rivals;
-const rival = ref<Rival>("express");
+const rivalSlug = ref("express");
+const rival = computed(() => arena.rivals.find((entry) => entry.slug === rivalSlug.value)!);
 const date = new Date(arena.date).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 
 type Profile = (typeof arena.profiles)[number];
-type Result = NonNullable<Profile[Rival]>;
+type Result = Profile["fulmine"];
 
-const results = (profile: Profile): Result => profile[rival.value] as Result;
+// null when the rival does not run the workload
+const rivalResult = (profile: Profile) => (profile.rivals as Record<string, Result | null>)[rivalSlug.value];
+const results = (profile: Profile) => rivalResult(profile) as Result;
 
 // One card per workload the rival runs. Keep every concurrency level available, including those outside
 // the default view.
 const loads = computed(() => {
     const groups: Record<string, Profile[]> = {};
-    for (const profile of arena.profiles) if (profile[rival.value]) (groups[profile.slug] ??= []).push(profile);
+    for (const profile of arena.profiles) if (rivalResult(profile)) (groups[profile.slug] ??= []).push(profile);
     return groups;
 });
 const selected = ref<Record<string, number>>({});
@@ -41,14 +42,14 @@ const profiles = computed(() =>
     Object.values(loads.value).map((group) => group[selected.value[group[0].slug] ?? 0] ?? group[0])
 );
 const missingNote = computed(() => {
-    const labels = new Set(arena.profiles.filter((profile) => !profile[rival.value]).map((profile) => profile.label));
-    return labels.size ? ` ${rivals[rival.value]} has no HttpArena result for ${[...labels].join(", ")}.` : "";
+    const labels = new Set(arena.profiles.filter((profile) => !rivalResult(profile)).map((profile) => profile.label));
+    return labels.size ? ` ${rival.value.name} has no HttpArena result for ${[...labels].join(", ")}.` : "";
 });
 
 function bars(profile: Profile) {
     return [
         { key: "fulmine", name: "Fulmine.js", result: profile.fulmine },
-        { key: "rival", name: rivals[rival.value], result: results(profile) }
+        { key: "rival", name: rival.value.name, result: results(profile) }
     ];
 }
 
@@ -60,7 +61,7 @@ function rivalLeads(profile: Profile, key: Metric) {
 const leads = computed(() =>
     (Object.keys(metrics) as Metric[]).flatMap((key) =>
         arena.profiles
-            .filter((profile) => profile[rival.value] && rivalLeads(profile, key))
+            .filter((profile) => rivalResult(profile) && rivalLeads(profile, key))
             .map((profile) => ({ key, profile }))
     )
 );
@@ -100,18 +101,15 @@ function format(value: number) {
                     <p class="fm-eyebrow">
                         <a href="https://http-arena.com/">HttpArena benchmarks <span aria-hidden="true">↗</span></a>
                     </p>
-                    <h2 id="arena-title">Fulmine.js <span>vs</span> {{ rivals[rival] }}</h2>
-                    <div class="fm-choices fm-rivals" role="group" aria-label="Compare with">
-                        <button
-                            v-for="(name, key) in rivals"
-                            :key="key"
-                            type="button"
-                            :aria-pressed="rival === key"
-                            @click="rival = key"
-                        >
-                            {{ name }}
-                        </button>
-                    </div>
+                    <h2 id="arena-title">Fulmine.js <span>vs</span> {{ rival.name }}</h2>
+                    <label class="fm-rivals">
+                        Compare with
+                        <select v-model="rivalSlug">
+                            <option v-for="entry in arena.rivals" :key="entry.slug" :value="entry.slug">
+                                {{ entry.name }}{{ entry.tuned ? " (tuned)" : "" }}
+                            </option>
+                        </select>
+                    </label>
                 </div>
                 <div class="fm-choices fm-metrics" role="group" aria-label="Benchmark metric">
                     <button
@@ -125,7 +123,7 @@ function format(value: number) {
                     </button>
                 </div>
             </div>
-            <p class="fm-hint" role="status">{{ metrics[metric].hint }} · Fulmine.js relative to {{ rivals[rival] }}</p>
+            <p class="fm-hint" role="status">{{ metrics[metric].hint }} · Fulmine.js relative to {{ rival.name }}</p>
             <div class="fm-workloads">
                 <figure
                     v-for="profile in profiles"
@@ -155,10 +153,10 @@ function format(value: number) {
                         </div>
                         <div class="fm-comparison" :class="{ 'fm-rival-leads': rivalLeads(profile, metric) }">
                             <strong>
-                                <span class="visually-hidden">Fulmine.js relative to {{ rivals[rival] }}</span>
+                                <span class="visually-hidden">Fulmine.js relative to {{ rival.name }}</span>
                                 {{ comparison(profile) }}
                             </strong>
-                            <span v-if="rivalLeads(profile, metric)">{{ rivals[rival] }} leads</span>
+                            <span v-if="rivalLeads(profile, metric)">{{ rival.name }} leads</span>
                         </div>
                     </figcaption>
                     <div
@@ -180,7 +178,7 @@ function format(value: number) {
                 </figure>
             </div>
             <div v-if="leads.length" class="fm-tradeoffs">
-                <h3>Where {{ rivals[rival] }} leads</h3>
+                <h3>Where {{ rival.name }} leads</h3>
                 <button
                     v-for="{ key, profile } in leads"
                     :key="`${key}-${profile.slug}-${profile.connections}`"
@@ -196,10 +194,10 @@ function format(value: number) {
                 <p>
                     <a href="https://http-arena.com/">HttpArena</a> · {{ arena.round }} ·
                     <time :datetime="arena.date">{{ date }}</time><br />
-                    Standard HTTP/1.1 entries for
-                    <a href="https://http-arena.com/frameworks/fulmine.js/">Fulmine.js</a>,
-                    <a href="https://http-arena.com/frameworks/express/">Express</a> and
-                    <a href="https://http-arena.com/frameworks/fastify/">Fastify</a> on the same
+                    HTTP/1.1 entries for
+                    <a href="https://http-arena.com/frameworks/fulmine.js/">Fulmine.js</a> (standard) and
+                    <a :href="`https://http-arena.com/frameworks/${rival.slug}/`">{{ rival.name }}</a>
+                    ({{ rival.tuned ? "tuned" : "standard" }}) on the same
                     <a href="https://http-arena.com/docs/hardware/">{{ arena.cpu }}</a>. Each pair of bars has its own
                     scale. HttpArena reports latency and memory from each framework’s highest-throughput run of three.
                     The two servers can be handling different request rates.{{ missingNote }}

@@ -1,11 +1,48 @@
 {
-    "date": "2026-12-17",
+    "date": "2026-12-23",
     "round": "Alpha Round",
     "cpu": "AMD Ryzen Threadripper PRO 3995WX 64-Cores",
-    "total": 92,
-    "rank": 5,
+    "total": 93,
+    "rank": 7,
     "jsRank": 2,
     "jsTotal": 8,
+    "rivals": [
+        {
+            "slug": "node-h3",
+            "name": "H3",
+            "tuned": false
+        },
+        {
+            "slug": "fastify",
+            "name": "Fastify",
+            "tuned": false
+        },
+        {
+            "slug": "hapi-tuned",
+            "name": "hapi",
+            "tuned": true
+        },
+        {
+            "slug": "koa",
+            "name": "Koa",
+            "tuned": false
+        },
+        {
+            "slug": "express",
+            "name": "Express",
+            "tuned": false
+        },
+        {
+            "slug": "hono-node",
+            "name": "Hono",
+            "tuned": false
+        },
+        {
+            "slug": "nestjs",
+            "name": "NestJS",
+            "tuned": false
+        }
+    ],
     "profiles": [
         {
             "slug": "baseline",
@@ -16,15 +53,42 @@
                 "p99": 3.04,
                 "memory": 2.1
             },
-            "express": {
-                "rps": 525879,
-                "p99": 20.3,
-                "memory": 7.8
-            },
-            "fastify": {
-                "rps": 737611,
-                "p99": 6.32,
-                "memory": 3
+            "rivals": {
+                "node-h3": {
+                    "rps": 756808,
+                    "p99": 7.31,
+                    "memory": 2.5
+                },
+                "fastify": {
+                    "rps": 737611,
+                    "p99": 6.32,
+                    "memory": 3
+                },
+                "hapi-tuned": {
+                    "rps": 501354,
+                    "p99": 12.4,
+                    "memory": 7
+                },
+                "koa": {
+                    "rps": 599362,
+                    "p99": 7.56,
+                    "memory": 2.8
+                },
+                "express": {
+                    "rps": 525879,
+                    "p99": 20.3,
+                    "memory": 7.8
+                },
+                "hono-node": {
+                    "rps": 428313,
+                    "p99": 25.9,
+                    "memory": 10.5
+                },
+                "nestjs": {
+                    "rps": 422614,
+                    "p99": 27.4,
+                    "memory": 9.3
+                }
             }
         },
         {
@@ -36,15 +100,42 @@
                 "p99": 8.72,
                 "memory": 2.1
             },
-            "express": {
-                "rps": 273772,
-                "p99": 20,
-                "memory": 7.1
-            },
-            "fastify": {
-                "rps": 291264,
-                "p99": 18.8,
-                "memory": 5.7
+            "rivals": {
+                "node-h3": {
+                    "rps": 668595,
+                    "p99": 96.9,
+                    "memory": 5.8
+                },
+                "fastify": {
+                    "rps": 291264,
+                    "p99": 18.8,
+                    "memory": 5.7
+                },
+                "hapi-tuned": {
+                    "rps": 459667,
+                    "p99": 141.7,
+                    "memory": 7.5
+                },
+                "koa": {
+                    "rps": 289275,
+                    "p99": 18.5,
+                    "memory": 4.5
+                },
+                "express": {
+                    "rps": 273772,
+                    "p99": 20,
+                    "memory": 7.1
+                },
+                "hono-node": {
+                    "rps": 255249,
+                    "p99": 21.4,
+                    "memory": 9.8
+                },
+                "nestjs": {
+                    "rps": 268689,
+                    "p99": 21.5,
+                    "memory": 9.3
+                }
             }
         },
         {
@@ -56,15 +147,38 @@
                 "p99": 15.2,
                 "memory": 5.2
             },
-            "express": {
-                "rps": 487281,
-                "p99": 76.6,
-                "memory": 7.8
-            },
-            "fastify": {
-                "rps": 862256,
-                "p99": 35.2,
-                "memory": 6.5
+            "rivals": {
+                "node-h3": {
+                    "rps": 922461,
+                    "p99": 47.8,
+                    "memory": 6.3
+                },
+                "fastify": {
+                    "rps": 862256,
+                    "p99": 35.2,
+                    "memory": 6.5
+                },
+                "hapi-tuned": {
+                    "rps": 673156,
+                    "p99": 65,
+                    "memory": 7.1
+                },
+                "koa": {
+                    "rps": 611659,
+                    "p99": 49.4,
+                    "memory": 6.5
+                },
+                "express": {
+                    "rps": 487281,
+                    "p99": 76.6,
+                    "memory": 7.8
+                },
+                "hono-node": {
+                    "rps": 794190,
+                    "p99": 37.6,
+                    "memory": 6.8
+                },
+                "nestjs": null
             }
         },
         {
@@ -76,15 +190,42 @@
                 "p99": 26.8,
                 "memory": 6.9
             },
-            "express": {
-                "rps": 51498,
-                "p99": 252.2,
-                "memory": 7.2
-            },
-            "fastify": {
-                "rps": 49030,
-                "p99": 200.4,
-                "memory": 11.1
+            "rivals": {
+                "node-h3": {
+                    "rps": 242721,
+                    "p99": 376.3,
+                    "memory": 7.3
+                },
+                "fastify": {
+                    "rps": 49030,
+                    "p99": 200.4,
+                    "memory": 11.1
+                },
+                "hapi-tuned": {
+                    "rps": 213727,
+                    "p99": 403.4,
+                    "memory": 9.1
+                },
+                "koa": {
+                    "rps": 49742,
+                    "p99": 254.4,
+                    "memory": 9.2
+                },
+                "express": {
+                    "rps": 51498,
+                    "p99": 252.2,
+                    "memory": 7.2
+                },
+                "hono-node": {
+                    "rps": 85543,
+                    "p99": 132.6,
+                    "memory": 10.3
+                },
+                "nestjs": {
+                    "rps": 53813,
+                    "p99": 170.2,
+                    "memory": 8.5
+                }
             }
         },
         {
@@ -96,15 +237,42 @@
                 "p99": 87.9,
                 "memory": 7.9
             },
-            "express": {
-                "rps": 53352,
-                "p99": 1520,
-                "memory": 7.6
-            },
-            "fastify": {
-                "rps": 49716,
-                "p99": 1140,
-                "memory": 11.5
+            "rivals": {
+                "node-h3": {
+                    "rps": 250845,
+                    "p99": 1470,
+                    "memory": 8.3
+                },
+                "fastify": {
+                    "rps": 49716,
+                    "p99": 1140,
+                    "memory": 11.5
+                },
+                "hapi-tuned": {
+                    "rps": 215340,
+                    "p99": 1640,
+                    "memory": 10.8
+                },
+                "koa": {
+                    "rps": 49866,
+                    "p99": 1270,
+                    "memory": 9.7
+                },
+                "express": {
+                    "rps": 53352,
+                    "p99": 1520,
+                    "memory": 7.6
+                },
+                "hono-node": {
+                    "rps": 84413,
+                    "p99": 400.2,
+                    "memory": 10.5
+                },
+                "nestjs": {
+                    "rps": 59131,
+                    "p99": 2260,
+                    "memory": 10
+                }
             }
         },
         {
@@ -116,15 +284,42 @@
                 "p99": 6.57,
                 "memory": 2.2
             },
-            "express": {
-                "rps": 394866,
-                "p99": 38.51,
-                "memory": 7.7
-            },
-            "fastify": {
-                "rps": 571431,
-                "p99": 31.69,
-                "memory": 6.5
+            "rivals": {
+                "node-h3": {
+                    "rps": 507727,
+                    "p99": 48.33,
+                    "memory": 6.5
+                },
+                "fastify": {
+                    "rps": 571431,
+                    "p99": 31.69,
+                    "memory": 6.5
+                },
+                "hapi-tuned": {
+                    "rps": 427131,
+                    "p99": 56.89,
+                    "memory": 6.7
+                },
+                "koa": {
+                    "rps": 388391,
+                    "p99": 52.63,
+                    "memory": 6.5
+                },
+                "express": {
+                    "rps": 394866,
+                    "p99": 38.51,
+                    "memory": 7.7
+                },
+                "hono-node": {
+                    "rps": 358579,
+                    "p99": 66.55,
+                    "memory": 7.2
+                },
+                "nestjs": {
+                    "rps": 299186,
+                    "p99": 31.98,
+                    "memory": 10.5
+                }
             }
         },
         {
@@ -136,579 +331,593 @@
                 "p99": 3.24,
                 "memory": 3.3
             },
-            "express": {
-                "rps": 22685,
-                "p99": 283.27,
-                "memory": 6.1
-            },
-            "fastify": null
+            "rivals": {
+                "node-h3": null,
+                "fastify": null,
+                "hapi-tuned": null,
+                "koa": null,
+                "express": {
+                    "rps": 22685,
+                    "p99": 283.27,
+                    "memory": 6.1
+                },
+                "hono-node": null,
+                "nestjs": null
+            }
         }
     ],
     "rows": [
         {
             "slug": "ntex",
             "lang": "Rust",
-            "score": 6491,
+            "score": 6285,
             "rank": 1
         },
         {
             "slug": "genhttp-ioxide",
             "lang": "C#",
-            "score": 6057,
+            "score": 5842,
             "rank": 2
         },
         {
             "slug": "morojs",
             "lang": "JS",
-            "score": 5968,
+            "score": 5750,
             "rank": 3,
             "jsRank": 1
         },
         {
             "slug": "dusty",
             "lang": "Zig",
-            "score": 5906,
+            "score": 5692,
             "rank": 4
-        },
-        {
-            "slug": "fulmine.js",
-            "lang": "JS",
-            "score": 5242,
-            "rank": 5,
-            "jsRank": 2
-        },
-        {
-            "slug": "actix",
-            "lang": "Rust",
-            "score": 5205,
-            "rank": 6
-        },
-        {
-            "slug": "vertx",
-            "lang": "Java",
-            "score": 5070,
-            "rank": 7
-        },
-        {
-            "slug": "vertx-graalvm",
-            "lang": "Java",
-            "score": 5065,
-            "rank": 8
         },
         {
             "slug": "paozhu",
             "lang": "C++",
-            "score": 5029,
-            "rank": 9
-        },
-        {
-            "slug": "tinystruct",
-            "lang": "Java",
-            "score": 4864,
-            "rank": 10
-        },
-        {
-            "slug": "fiber",
-            "lang": "Go",
-            "score": 4808,
-            "rank": 11
-        },
-        {
-            "slug": "tako",
-            "lang": "Rust",
-            "score": 4789,
-            "rank": 12
-        },
-        {
-            "slug": "galay",
-            "lang": "C++",
-            "score": 4706,
-            "rank": 13
+            "score": 5171,
+            "rank": 5
         },
         {
             "slug": "bun",
             "lang": "TS",
-            "score": 4591,
-            "rank": 14,
+            "score": 5094,
+            "rank": 6,
+            "jsRank": 2
+        },
+        {
+            "slug": "fulmine.js",
+            "lang": "JS",
+            "score": 5065,
+            "rank": 7,
             "jsRank": 3
+        },
+        {
+            "slug": "actix",
+            "lang": "Rust",
+            "score": 5021,
+            "rank": 8
+        },
+        {
+            "slug": "vertx",
+            "lang": "Java",
+            "score": 4889,
+            "rank": 9
+        },
+        {
+            "slug": "vertx-graalvm",
+            "lang": "Java",
+            "score": 4881,
+            "rank": 10
+        },
+        {
+            "slug": "tinystruct",
+            "lang": "Java",
+            "score": 4762,
+            "rank": 11
+        },
+        {
+            "slug": "fiber",
+            "lang": "Go",
+            "score": 4647,
+            "rank": 12
+        },
+        {
+            "slug": "tako",
+            "lang": "Rust",
+            "score": 4614,
+            "rank": 13
+        },
+        {
+            "slug": "galay",
+            "lang": "C++",
+            "score": 4556,
+            "rank": 14
         },
         {
             "slug": "spliffy",
             "lang": "JS",
-            "score": 4511,
+            "score": 4319,
             "rank": 15,
             "jsRank": 4
         },
         {
             "slug": "libuvcpp",
             "lang": "C++",
-            "score": 4393,
+            "score": 4243,
             "rank": 16
         },
         {
             "slug": "boring",
             "lang": "C#",
-            "score": 4373,
+            "score": 4226,
             "rank": 17
         },
         {
             "slug": "araara",
             "lang": "OCaml",
-            "score": 3688,
+            "score": 3542,
             "rank": 18
-        },
-        {
-            "slug": "flare",
-            "lang": "Mojo",
-            "score": 3669,
-            "rank": 19
         },
         {
             "slug": "mq-bridge",
             "lang": "Rust",
-            "score": 3536,
+            "score": 3533,
+            "rank": 19
+        },
+        {
+            "slug": "flare",
+            "lang": "Mojo",
+            "score": 3520,
             "rank": 20
         },
         {
             "slug": "rama",
             "lang": "Rust",
-            "score": 3492,
+            "score": 3388,
             "rank": 21
-        },
-        {
-            "slug": "lute",
-            "lang": "Luau",
-            "score": 3269,
-            "rank": 22
-        },
-        {
-            "slug": "cutelyst",
-            "lang": "C++",
-            "score": 3135,
-            "rank": 23
-        },
-        {
-            "slug": "genhttp",
-            "lang": "C#",
-            "score": 3077,
-            "rank": 24
-        },
-        {
-            "slug": "drogon",
-            "lang": "C++",
-            "score": 3027,
-            "rank": 25
-        },
-        {
-            "slug": "micronaut",
-            "lang": "Java",
-            "score": 2900,
-            "rank": 26
-        },
-        {
-            "slug": "trillium",
-            "lang": "Rust",
-            "score": 2810,
-            "rank": 27
-        },
-        {
-            "slug": "crocket",
-            "lang": "C++",
-            "score": 2790,
-            "rank": 28
-        },
-        {
-            "slug": "simplew",
-            "lang": "C#",
-            "score": 2761,
-            "rank": 29
-        },
-        {
-            "slug": "micronaut-production",
-            "lang": "Java",
-            "score": 2756,
-            "rank": 30
-        },
-        {
-            "slug": "axum",
-            "lang": "Rust",
-            "score": 2648,
-            "rank": 31
-        },
-        {
-            "slug": "helidon-production",
-            "lang": "Java",
-            "score": 2600,
-            "rank": 32
-        },
-        {
-            "slug": "elysia",
-            "lang": "TS",
-            "score": 2592,
-            "rank": 33,
-            "jsRank": 5
         },
         {
             "slug": "bootgly",
             "lang": "PHP",
-            "score": 2483,
-            "rank": 34
+            "score": 3266,
+            "rank": 22
         },
         {
-            "slug": "go-fasthttp",
-            "lang": "Go",
-            "score": 2465,
-            "rank": 35
+            "slug": "lute",
+            "lang": "Luau",
+            "score": 3179,
+            "rank": 23
         },
         {
-            "slug": "aspnet-minimal",
+            "slug": "cutelyst",
+            "lang": "C++",
+            "score": 3043,
+            "rank": 24
+        },
+        {
+            "slug": "genhttp",
             "lang": "C#",
-            "score": 2421,
-            "rank": 36
+            "score": 2956,
+            "rank": 25
         },
         {
-            "slug": "ring-http-exchange",
-            "lang": "Clojure",
-            "score": 2389,
-            "rank": 37
+            "slug": "drogon",
+            "lang": "C++",
+            "score": 2931,
+            "rank": 26
         },
         {
             "slug": "mq-bridge-py",
             "lang": "Python",
-            "score": 2353,
+            "score": 2905,
+            "rank": 27
+        },
+        {
+            "slug": "micronaut",
+            "lang": "Java",
+            "score": 2778,
+            "rank": 28
+        },
+        {
+            "slug": "trillium",
+            "lang": "Rust",
+            "score": 2722,
+            "rank": 29
+        },
+        {
+            "slug": "crocket",
+            "lang": "C++",
+            "score": 2716,
+            "rank": 30
+        },
+        {
+            "slug": "simplew",
+            "lang": "C#",
+            "score": 2651,
+            "rank": 31
+        },
+        {
+            "slug": "micronaut-production",
+            "lang": "Java",
+            "score": 2639,
+            "rank": 32
+        },
+        {
+            "slug": "axum",
+            "lang": "Rust",
+            "score": 2550,
+            "rank": 33
+        },
+        {
+            "slug": "helidon-production",
+            "lang": "Java",
+            "score": 2484,
+            "rank": 34
+        },
+        {
+            "slug": "elysia",
+            "lang": "TS",
+            "score": 2480,
+            "rank": 35,
+            "jsRank": 5
+        },
+        {
+            "slug": "go-fasthttp",
+            "lang": "Go",
+            "score": 2386,
+            "rank": 36
+        },
+        {
+            "slug": "aspnet-minimal",
+            "lang": "C#",
+            "score": 2336,
+            "rank": 37
+        },
+        {
+            "slug": "ring-http-exchange",
+            "lang": "Clojure",
+            "score": 2293,
             "rank": 38
         },
         {
             "slug": "ktor",
             "lang": "Kotlin",
-            "score": 2353,
+            "score": 2256,
             "rank": 39
         },
         {
             "slug": "hono-bun",
             "lang": "TS",
-            "score": 2233,
+            "score": 2160,
             "rank": 40,
             "jsRank": 6
         },
         {
             "slug": "carter",
             "lang": "C#",
-            "score": 2180,
+            "score": 2088,
             "rank": 41
         },
         {
             "slug": "oxpecker",
             "lang": "F#",
-            "score": 2148,
+            "score": 2060,
             "rank": 42
         },
         {
             "slug": "armeria",
             "lang": "Java",
-            "score": 2135,
+            "score": 2045,
             "rank": 43
         },
         {
             "slug": "genhttp-kestrel",
             "lang": "C#",
-            "score": 2091,
+            "score": 1998,
             "rank": 44
         },
         {
             "slug": "userver",
             "lang": "C++",
-            "score": 1991,
+            "score": 1906,
             "rank": 45
         },
         {
             "slug": "roadrunner",
             "lang": "Erlang",
-            "score": 1906,
+            "score": 1827,
             "rank": 46
         },
         {
             "slug": "rocket",
             "lang": "Rust",
-            "score": 1866,
+            "score": 1788,
             "rank": 47
         },
         {
             "slug": "fastendpoints",
             "lang": "C#",
-            "score": 1852,
+            "score": 1777,
             "rank": 48
         },
         {
             "slug": "nifra",
             "lang": "TS",
-            "score": 1848,
+            "score": 1770,
             "rank": 49,
             "jsRank": 7
         },
         {
             "slug": "codebehind",
             "lang": "C#",
-            "score": 1842,
+            "score": 1767,
             "rank": 50
         },
         {
             "slug": "node-h3",
             "lang": "JS",
-            "score": 1770,
+            "score": 1688,
             "rank": 51,
             "jsRank": 8
         },
         {
             "slug": "salvo",
             "lang": "Rust",
-            "score": 1639,
+            "score": 1586,
             "rank": 52
         },
         {
             "slug": "fastify",
             "lang": "JS",
-            "score": 1577,
+            "score": 1523,
             "rank": 53,
             "jsRank": 9
         },
         {
             "slug": "neton",
             "lang": "Kotlin",
-            "score": 1448,
+            "score": 1392,
             "rank": 54
         },
         {
             "slug": "lapis",
             "lang": "Lua",
-            "score": 1426,
+            "score": 1385,
             "rank": 55
         },
         {
             "slug": "aiohttp",
             "lang": "Python",
-            "score": 1412,
+            "score": 1360,
             "rank": 56
         },
         {
             "slug": "jooby",
             "lang": "Java",
-            "score": 1365,
+            "score": 1303,
             "rank": 57
-        },
-        {
-            "slug": "gin",
-            "lang": "Go",
-            "score": 1353,
-            "rank": 58
         },
         {
             "slug": "koa",
             "lang": "JS",
-            "score": 1347,
-            "rank": 59,
+            "score": 1302,
+            "rank": 58,
             "jsRank": 10
+        },
+        {
+            "slug": "gin",
+            "lang": "Go",
+            "score": 1289,
+            "rank": 59
         },
         {
             "slug": "echo",
             "lang": "Go",
-            "score": 1331,
+            "score": 1265,
             "rank": 60
         },
         {
             "slug": "hapi",
             "lang": "JS",
-            "score": 1314,
+            "score": 1265,
             "rank": 61,
             "jsRank": 11
         },
         {
-            "slug": "chi",
-            "lang": "Go",
-            "score": 1277,
+            "slug": "reitit",
+            "lang": "Clojure",
+            "score": 1228,
             "rank": 62
         },
         {
-            "slug": "reitit",
-            "lang": "Clojure",
-            "score": 1265,
+            "slug": "roda",
+            "lang": "Ruby",
+            "score": 1222,
             "rank": 63
         },
         {
-            "slug": "fletch",
-            "lang": "Dart",
-            "score": 1260,
+            "slug": "chi",
+            "lang": "Go",
+            "score": 1214,
             "rank": 64
         },
         {
             "slug": "express",
             "lang": "JS",
-            "score": 1237,
+            "score": 1196,
             "rank": 65,
             "jsRank": 12
         },
         {
             "slug": "phoenix-bandit",
             "lang": "Elixir",
-            "score": 1230,
+            "score": 1183,
             "rank": 66
+        },
+        {
+            "slug": "fletch",
+            "lang": "Dart",
+            "score": 1177,
+            "rank": 67
         },
         {
             "slug": "zinc",
             "lang": "Go",
-            "score": 1218,
-            "rank": 67
+            "score": 1158,
+            "rank": 68
         },
         {
             "slug": "http4k",
             "lang": "Kotlin",
-            "score": 1173,
-            "rank": 68
+            "score": 1123,
+            "rank": 69
         },
         {
             "slug": "hono-node",
             "lang": "TS",
-            "score": 1131,
-            "rank": 69,
+            "score": 1083,
+            "rank": 70,
             "jsRank": 13
         },
         {
             "slug": "vibe.d",
             "lang": "D",
-            "score": 1119,
-            "rank": 70
+            "score": 1075,
+            "rank": 71
         },
         {
             "slug": "hyperf",
             "lang": "PHP",
-            "score": 1094,
-            "rank": 71
+            "score": 1044,
+            "rank": 72
         },
         {
             "slug": "blackbull",
             "lang": "Python",
-            "score": 1080,
-            "rank": 72
+            "score": 1037,
+            "rank": 73
+        },
+        {
+            "slug": "sinatra",
+            "lang": "Ruby",
+            "score": 1034,
+            "rank": 74
         },
         {
             "slug": "spring-boot",
             "lang": "Java",
-            "score": 1065,
-            "rank": 73
+            "score": 1016,
+            "rank": 75
         },
         {
             "slug": "starlette",
             "lang": "Python",
-            "score": 1060,
-            "rank": 74
+            "score": 1016,
+            "rank": 76
         },
         {
             "slug": "warp",
             "lang": "Haskell",
-            "score": 1027,
-            "rank": 75
-        },
-        {
-            "slug": "roda",
-            "lang": "Ruby",
-            "score": 969,
-            "rank": 76
-        },
-        {
-            "slug": "rage",
-            "lang": "Ruby",
-            "score": 952,
+            "score": 994,
             "rank": 77
         },
         {
             "slug": "litestar",
             "lang": "Python",
-            "score": 944,
+            "score": 903,
             "rank": 78
+        },
+        {
+            "slug": "rage",
+            "lang": "Ruby",
+            "score": 897,
+            "rank": 79
         },
         {
             "slug": "plug-cowboy",
             "lang": "Elixir",
-            "score": 861,
-            "rank": 79
-        },
-        {
-            "slug": "sinatra",
-            "lang": "Ruby",
-            "score": 851,
+            "score": 827,
             "rank": 80
         },
         {
             "slug": "fastapi",
             "lang": "Python",
-            "score": 845,
+            "score": 811,
             "rank": 81
+        },
+        {
+            "slug": "nestjs",
+            "lang": "TS",
+            "score": 811,
+            "rank": 82,
+            "jsRank": 14
         },
         {
             "slug": "php-fpm",
             "lang": "PHP",
-            "score": 839,
-            "rank": 82
+            "score": 806,
+            "rank": 83
         },
         {
             "slug": "http4s",
             "lang": "Scala",
-            "score": 745,
-            "rank": 83
-        },
-        {
-            "slug": "robyn",
-            "lang": "Python",
-            "score": 585,
+            "score": 722,
             "rank": 84
         },
         {
             "slug": "hanami",
             "lang": "Ruby",
-            "score": 525,
+            "score": 701,
             "rank": 85
+        },
+        {
+            "slug": "robyn",
+            "lang": "Python",
+            "score": 563,
+            "rank": 86
         },
         {
             "slug": "rails",
             "lang": "Ruby",
-            "score": 515,
-            "rank": 86
+            "score": 561,
+            "rank": 87
         },
         {
             "slug": "watson",
             "lang": "C#",
-            "score": 434,
-            "rank": 87
+            "score": 411,
+            "rank": 88
         },
         {
             "slug": "mojolicious",
             "lang": "Perl",
-            "score": 285,
-            "rank": 88
-        },
-        {
-            "slug": "flask",
-            "lang": "Python",
-            "score": 170,
+            "score": 275,
             "rank": 89
         },
         {
             "slug": "klite",
             "lang": "Kotlin",
-            "score": 167,
+            "score": 160,
             "rank": 90
+        },
+        {
+            "slug": "flask",
+            "lang": "Python",
+            "score": 158,
+            "rank": 91
         },
         {
             "slug": "django",
             "lang": "Python",
-            "score": 115,
-            "rank": 91
+            "score": 109,
+            "rank": 92
         },
         {
             "slug": "servicestack",
             "lang": "C#",
-            "score": 99,
-            "rank": 92
+            "score": 95,
+            "rank": 93
         }
     ]
 }
