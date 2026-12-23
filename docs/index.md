@@ -3,7 +3,7 @@ layout: home
 markdownStyles: false
 title: Fulmine.js | Fast Express 5 alternative for Node.js
 titleTemplate: false
-description: Fulmine.js is a drop-in Express 5 replacement for Node.js, powered by uWebSockets.js. Compare throughput, p99 latency and memory with Express and Fastify on HttpArena.
+description: Fulmine.js is a drop-in Express 5 replacement for Node.js, powered by uWebSockets.js. Compare throughput, p99 latency and memory with Express, Fastify and other frameworks on HttpArena.
 ---
 
 <!--
@@ -25,7 +25,7 @@ const bestCut = Math.max(...realapps.projects.map((p) => Math.round((1 - p.day['
 <div class="fm-wrap">
 <SpeedField />
 <div class="fm-hero-copy">
-<a class="fm-baseline" href="#benchmarks"><span>{{ (baseline.fulmine.rps / baseline.express.rps).toFixed(2) }}×</span> Express throughput · HttpArena baseline <span aria-hidden="true">↓</span></a>
+<a class="fm-baseline" href="#benchmarks"><span>{{ (baseline.fulmine.rps / baseline.rivals.express.rps).toFixed(2) }}×</span> Express throughput · HttpArena baseline <span aria-hidden="true">↓</span></a>
 <h1 id="hero-title">Same Express.<br><span>Faster engine.</span></h1>
 <p class="fm-intro">Fulmine.js is a drop-in Express&nbsp;5 replacement for Node.js, built on uWebSockets.js. Change one import and keep your routes and middleware.</p>
 <div class="fm-actions">

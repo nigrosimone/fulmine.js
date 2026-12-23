@@ -27,7 +27,7 @@ These are not Express replacements, they are different frameworks with their own
 
 That can be the right call for a new project. For an existing Express application the arithmetic is different: the rewrite costs weeks and Fulmine costs one line, and where the framework is the bottleneck the line buys the same order of gain. Where the bottleneck is elsewhere, a database, `JSON.parse`, zlib, no framework moves it, and [the performance page](./performance.md) says which rows those are.
 
-See the [HttpArena framework rankings](./performance.md#framework-rankings) for Fulmine alongside Fastify, Hono and Elysia, or [compare six workloads with Express](/#benchmarks). The live results are on [HttpArena](https://http-arena.com/). [web-frameworks](https://web-frameworks-benchmark.vercel.app/frameworks/javascript/) and [Sharkbench](https://sharkbench.dev/web/javascript) run their own comparisons.
+See the [HttpArena framework rankings](./performance.md#framework-rankings) for Fulmine alongside Fastify, Hono and Elysia, or [compare six workloads](/#benchmarks) with any of them. The live results are on [HttpArena](https://http-arena.com/). [web-frameworks](https://web-frameworks-benchmark.vercel.app/frameworks/javascript/) and [Sharkbench](https://sharkbench.dev/web/javascript) run their own comparisons.
 
 ## Express on Bun
 

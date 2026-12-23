@@ -394,9 +394,24 @@
     margin-top: 14px;
 }
 
-.fm-rivals button {
-    padding: 5px 12px;
-    font-size: 13px;
+.fm-rivals {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--fm-muted);
+    font-size: 14px;
+}
+
+.fm-rivals select {
+    appearance: auto;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 1px solid var(--fm-line);
+    border-radius: 9px;
+    background: var(--fm-bg);
+    color: var(--fm-accent);
+    font: 550 14px/1.45 var(--vp-font-family-base);
+    cursor: pointer;
 }
 
 .fm-choices {
