@@ -8,21 +8,6 @@
     "jsTotal": 8,
     "rivals": [
         {
-            "slug": "hyper-express",
-            "name": "HyperExpress",
-            "tuned": true
-        },
-        {
-            "slug": "ultimate-express",
-            "name": "Ultimate Express",
-            "tuned": true
-        },
-        {
-            "slug": "nifra",
-            "name": "Nifra",
-            "tuned": false
-        },
-        {
             "slug": "node-h3",
             "name": "H3",
             "tuned": false
@@ -69,21 +54,6 @@
                 "memory": 2.1
             },
             "rivals": {
-                "hyper-express": {
-                    "rps": 1167706,
-                    "p99": 7.19,
-                    "memory": 5.6
-                },
-                "ultimate-express": {
-                    "rps": 1169575,
-                    "p99": 6.46,
-                    "memory": 7.7
-                },
-                "nifra": {
-                    "rps": 736706,
-                    "p99": 14,
-                    "memory": 10.5
-                },
                 "node-h3": {
                     "rps": 756808,
                     "p99": 7.31,
@@ -131,21 +101,6 @@
                 "memory": 2.1
             },
             "rivals": {
-                "hyper-express": {
-                    "rps": 1082245,
-                    "p99": 16.2,
-                    "memory": 5.9
-                },
-                "ultimate-express": {
-                    "rps": 1085526,
-                    "p99": 15.7,
-                    "memory": 7.6
-                },
-                "nifra": {
-                    "rps": 297069,
-                    "p99": 18.8,
-                    "memory": 10
-                },
                 "node-h3": {
                     "rps": 668595,
                     "p99": 96.9,
@@ -193,21 +148,6 @@
                 "memory": 5.2
             },
             "rivals": {
-                "hyper-express": {
-                    "rps": 1440503,
-                    "p99": 27,
-                    "memory": 5.3
-                },
-                "ultimate-express": {
-                    "rps": 1500856,
-                    "p99": 32.8,
-                    "memory": 7
-                },
-                "nifra": {
-                    "rps": 1196836,
-                    "p99": 23.7,
-                    "memory": 7
-                },
                 "node-h3": {
                     "rps": 922461,
                     "p99": 47.8,
@@ -251,21 +191,6 @@
                 "memory": 6.9
             },
             "rivals": {
-                "hyper-express": {
-                    "rps": 437977,
-                    "p99": 26.8,
-                    "memory": 9
-                },
-                "ultimate-express": {
-                    "rps": 355458,
-                    "p99": 38.1,
-                    "memory": 8.9
-                },
-                "nifra": {
-                    "rps": 136495,
-                    "p99": 181.3,
-                    "memory": 11.7
-                },
                 "node-h3": {
                     "rps": 242721,
                     "p99": 376.3,
@@ -313,21 +238,6 @@
                 "memory": 7.9
             },
             "rivals": {
-                "hyper-express": {
-                    "rps": 436029,
-                    "p99": 88,
-                    "memory": 8.7
-                },
-                "ultimate-express": {
-                    "rps": 375419,
-                    "p99": 99.5,
-                    "memory": 10.2
-                },
-                "nifra": {
-                    "rps": 140742,
-                    "p99": 1930,
-                    "memory": 12.1
-                },
                 "node-h3": {
                     "rps": 250845,
                     "p99": 1470,
@@ -375,21 +285,6 @@
                 "memory": 2.2
             },
             "rivals": {
-                "hyper-express": {
-                    "rps": 801048,
-                    "p99": 121.61,
-                    "memory": 1.8
-                },
-                "ultimate-express": {
-                    "rps": 843414,
-                    "p99": 73.8,
-                    "memory": 7.5
-                },
-                "nifra": {
-                    "rps": 556643,
-                    "p99": 52.15,
-                    "memory": 7.4
-                },
                 "node-h3": {
                     "rps": 507727,
                     "p99": 48.33,
@@ -437,21 +332,6 @@
                 "memory": 3.3
             },
             "rivals": {
-                "hyper-express": {
-                    "rps": 410499,
-                    "p99": 33.11,
-                    "memory": 2.4
-                },
-                "ultimate-express": {
-                    "rps": 345081,
-                    "p99": 42.35,
-                    "memory": 8.3
-                },
-                "nifra": {
-                    "rps": 104622,
-                    "p99": 65.58,
-                    "memory": 7.5
-                },
                 "node-h3": null,
                 "fastify": null,
                 "hapi-tuned": null,

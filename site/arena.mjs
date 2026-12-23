@@ -38,27 +38,24 @@ const js = rows.filter((row) => row.lang === us.lang);
 // the rank in the chart's JavaScript view, which counts TypeScript too
 rows.filter((row) => row.lang === "JS" || row.lang === "TS").forEach((row, i) => (row.jsRank = i + 1));
 
-// The home page compares with the frameworks on the board that run on Node.js, tuned entries too, since
-// some have no other. One with several entries (hapi and hapi-tuned) is its best composite.
-// MoroJS and Spliffy are left out by choice, the rankings on the performance page still list them.
-const excluded = ["morojs", "spliffy"];
+// The home page compares with the well-known frameworks that run on Node.js: the ones the board calls
+// flagship, its tier for production-proven, and not emerging or experimental. One with several entries
+// (hapi and hapi-tuned) is its best composite, tuned or not.
 const names = {
     express: "Express",
     fastify: "Fastify",
     h3: "H3",
     hono: "Hono",
-    "hyper-express": "HyperExpress",
     koa: "Koa",
-    nestjs: "NestJS",
-    nifra: "Nifra",
-    "ultimate-express": "Ultimate Express"
+    nestjs: "NestJS"
 };
 const best = new Map();
 for (const entry of ranked.sort((a, b) => b.score - a.score)) {
+    if (entry.meta.type !== "flagship") continue;
     // the board names Bun's engine either way
     if (entry.meta.engine === "bun" || entry.meta.engine === "jsc") continue;
     const framework = entry.slug.replace(/^node-|-(?:bun|node|deno|uws|tuned)$/g, "");
-    if (excluded.includes(framework) || framework.startsWith("fulmine.js") || best.has(framework)) continue;
+    if (framework.startsWith("fulmine.js") || best.has(framework)) continue;
     best.set(framework, entry);
 }
 const rivals = [...best].map(([framework, { slug, name, meta }]) => ({
