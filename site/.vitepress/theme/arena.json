@@ -8,12 +8,6 @@
     "jsTotal": 8,
     "rivals": [
         {
-            "slug": "morojs",
-            "name": "MoroJS",
-            "bun": false,
-            "tuned": false
-        },
-        {
             "slug": "spliffy",
             "name": "Spliffy",
             "bun": false,
@@ -97,11 +91,6 @@
                 "memory": 2.1
             },
             "rivals": {
-                "morojs": {
-                    "rps": 3032554,
-                    "p99": 2.66,
-                    "memory": 1.5
-                },
                 "spliffy": {
                     "rps": 2252554,
                     "p99": 3.22,
@@ -174,11 +163,6 @@
                 "memory": 2.1
             },
             "rivals": {
-                "morojs": {
-                    "rps": 2498379,
-                    "p99": 5.03,
-                    "memory": 1.4
-                },
                 "spliffy": {
                     "rps": 1975498,
                     "p99": 7.91,
@@ -251,11 +235,6 @@
                 "memory": 5.2
             },
             "rivals": {
-                "morojs": {
-                    "rps": 2466437,
-                    "p99": 17.5,
-                    "memory": 2.5
-                },
                 "spliffy": {
                     "rps": 2344049,
                     "p99": 15.3,
@@ -324,11 +303,6 @@
                 "memory": 6.9
             },
             "rivals": {
-                "morojs": {
-                    "rps": 452222,
-                    "p99": 26.7,
-                    "memory": 1.7
-                },
                 "spliffy": {
                     "rps": 452688,
                     "p99": 25.5,
@@ -401,11 +375,6 @@
                 "memory": 7.9
             },
             "rivals": {
-                "morojs": {
-                    "rps": 450054,
-                    "p99": 80.3,
-                    "memory": 1.8
-                },
                 "spliffy": {
                     "rps": 451047,
                     "p99": 83.8,
@@ -478,11 +447,6 @@
                 "memory": 2.2
             },
             "rivals": {
-                "morojs": {
-                    "rps": 1356468,
-                    "p99": 47.47,
-                    "memory": 1.5
-                },
                 "spliffy": {
                     "rps": 1218315,
                     "p99": 66.38,
@@ -555,11 +519,6 @@
                 "memory": 3.3
             },
             "rivals": {
-                "morojs": {
-                    "rps": 900184,
-                    "p99": 17.73,
-                    "memory": 2
-                },
                 "spliffy": {
                     "rps": 605510,
                     "p99": 25.27,

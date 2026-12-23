@@ -38,9 +38,11 @@ const js = rows.filter((row) => row.lang === us.lang);
 // the rank in the chart's JavaScript view, which counts TypeScript too
 rows.filter((row) => row.lang === "JS" || row.lang === "TS").forEach((row, i) => (row.jsRank = i + 1));
 
-// The home page compares with every JavaScript and TypeScript framework on the board, tuned entries too,
+// The home page compares with the JavaScript and TypeScript framework on the board, tuned entries too,
 // since some have no other. One with several entries (hono-bun and hono-node) is its best composite.
-// Bun is left out: its entry is the runtime's own server, not a framework.
+// Bun is left out: its entry is the runtime's own server, not a framework. MoroJS is left out by choice,
+// the rankings on the performance page still list it.
+const excluded = ["bun", "morojs"];
 const names = {
     elysia: "Elysia",
     express: "Express",
@@ -49,7 +51,6 @@ const names = {
     hono: "Hono",
     "hyper-express": "HyperExpress",
     koa: "Koa",
-    morojs: "MoroJS",
     nestjs: "NestJS",
     nifra: "Nifra",
     spliffy: "Spliffy",
@@ -58,7 +59,7 @@ const names = {
 const best = new Map();
 for (const entry of ranked.sort((a, b) => b.score - a.score)) {
     const framework = entry.slug.replace(/^node-|-(?:bun|node|deno|uws|tuned)$/g, "");
-    if (framework === "bun" || framework.startsWith("fulmine.js") || best.has(framework)) continue;
+    if (excluded.includes(framework) || framework.startsWith("fulmine.js") || best.has(framework)) continue;
     best.set(framework, entry);
 }
 const rivals = [...best].map(([framework, { slug, name, meta }]) => ({
