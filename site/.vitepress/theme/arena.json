@@ -8,11 +8,6 @@
     "jsTotal": 8,
     "rivals": [
         {
-            "slug": "spliffy",
-            "name": "Spliffy",
-            "tuned": false
-        },
-        {
             "slug": "hyper-express",
             "name": "HyperExpress",
             "tuned": true
@@ -74,11 +69,6 @@
                 "memory": 2.1
             },
             "rivals": {
-                "spliffy": {
-                    "rps": 2252554,
-                    "p99": 3.22,
-                    "memory": 1.8
-                },
                 "hyper-express": {
                     "rps": 1167706,
                     "p99": 7.19,
@@ -141,11 +131,6 @@
                 "memory": 2.1
             },
             "rivals": {
-                "spliffy": {
-                    "rps": 1975498,
-                    "p99": 7.91,
-                    "memory": 1.7
-                },
                 "hyper-express": {
                     "rps": 1082245,
                     "p99": 16.2,
@@ -208,11 +193,6 @@
                 "memory": 5.2
             },
             "rivals": {
-                "spliffy": {
-                    "rps": 2344049,
-                    "p99": 15.3,
-                    "memory": 4.8
-                },
                 "hyper-express": {
                     "rps": 1440503,
                     "p99": 27,
@@ -271,11 +251,6 @@
                 "memory": 6.9
             },
             "rivals": {
-                "spliffy": {
-                    "rps": 452688,
-                    "p99": 25.5,
-                    "memory": 2.1
-                },
                 "hyper-express": {
                     "rps": 437977,
                     "p99": 26.8,
@@ -338,11 +313,6 @@
                 "memory": 7.9
             },
             "rivals": {
-                "spliffy": {
-                    "rps": 451047,
-                    "p99": 83.8,
-                    "memory": 2.9
-                },
                 "hyper-express": {
                     "rps": 436029,
                     "p99": 88,
@@ -405,11 +375,6 @@
                 "memory": 2.2
             },
             "rivals": {
-                "spliffy": {
-                    "rps": 1218315,
-                    "p99": 66.38,
-                    "memory": 1.8
-                },
                 "hyper-express": {
                     "rps": 801048,
                     "p99": 121.61,
@@ -472,11 +437,6 @@
                 "memory": 3.3
             },
             "rivals": {
-                "spliffy": {
-                    "rps": 605510,
-                    "p99": 25.27,
-                    "memory": 1.7
-                },
                 "hyper-express": {
                     "rps": 410499,
                     "p99": 33.11,

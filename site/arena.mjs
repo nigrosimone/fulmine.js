@@ -40,7 +40,8 @@ rows.filter((row) => row.lang === "JS" || row.lang === "TS").forEach((row, i) =>
 
 // The home page compares with the frameworks on the board that run on Node.js, tuned entries too, since
 // some have no other. One with several entries (hapi and hapi-tuned) is its best composite.
-// MoroJS is left out by choice, the rankings on the performance page still list it.
+// MoroJS and Spliffy are left out by choice, the rankings on the performance page still list them.
+const excluded = ["morojs", "spliffy"];
 const names = {
     express: "Express",
     fastify: "Fastify",
@@ -50,7 +51,6 @@ const names = {
     koa: "Koa",
     nestjs: "NestJS",
     nifra: "Nifra",
-    spliffy: "Spliffy",
     "ultimate-express": "Ultimate Express"
 };
 const best = new Map();
@@ -58,7 +58,7 @@ for (const entry of ranked.sort((a, b) => b.score - a.score)) {
     // the board names Bun's engine either way
     if (entry.meta.engine === "bun" || entry.meta.engine === "jsc") continue;
     const framework = entry.slug.replace(/^node-|-(?:bun|node|deno|uws|tuned)$/g, "");
-    if (framework === "morojs" || framework.startsWith("fulmine.js") || best.has(framework)) continue;
+    if (excluded.includes(framework) || framework.startsWith("fulmine.js") || best.has(framework)) continue;
     best.set(framework, entry);
 }
 const rivals = [...best].map(([framework, { slug, name, meta }]) => ({
