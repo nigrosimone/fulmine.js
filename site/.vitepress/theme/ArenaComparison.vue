@@ -46,11 +46,6 @@ const missingNote = computed(() => {
     return labels.size ? ` ${rival.value.name} has no HttpArena result for ${[...labels].join(", ")}.` : "";
 });
 
-const entryNote = computed(() => {
-    const { name, bun } = rival.value;
-    return bun ? ` ${name} runs on Bun, Fulmine.js on Node.js.` : "";
-});
-
 function bars(profile: Profile) {
     return [
         { key: "fulmine", name: "Fulmine.js", result: profile.fulmine },
@@ -111,7 +106,7 @@ function format(value: number) {
                         Compare with
                         <select v-model="rivalSlug">
                             <option v-for="entry in arena.rivals" :key="entry.slug" :value="entry.slug">
-                                {{ entry.name }}{{ entry.bun ? " (Bun)" : "" }}{{ entry.tuned ? " (tuned)" : "" }}
+                                {{ entry.name }}{{ entry.tuned ? " (tuned)" : "" }}
                             </option>
                         </select>
                     </label>
@@ -205,7 +200,7 @@ function format(value: number) {
                     ({{ rival.tuned ? "tuned" : "standard" }}) on the same
                     <a href="https://http-arena.com/docs/hardware/">{{ arena.cpu }}</a>. Each pair of bars has its own
                     scale. HttpArena reports latency and memory from each framework’s highest-throughput run of three.
-                    The two servers can be handling different request rates.{{ entryNote }}{{ missingNote }}
+                    The two servers can be handling different request rates.{{ missingNote }}
                 </p>
                 <a class="fm-ranking-link" href="/performance#framework-rankings"
                     >Framework rankings <span aria-hidden="true">→</span></a

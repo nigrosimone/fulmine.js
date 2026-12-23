@@ -10,73 +10,56 @@
         {
             "slug": "spliffy",
             "name": "Spliffy",
-            "bun": false,
             "tuned": false
         },
         {
             "slug": "hyper-express",
             "name": "HyperExpress",
-            "bun": false,
             "tuned": true
         },
         {
             "slug": "ultimate-express",
             "name": "Ultimate Express",
-            "bun": false,
             "tuned": true
-        },
-        {
-            "slug": "elysia",
-            "name": "Elysia",
-            "bun": true,
-            "tuned": false
-        },
-        {
-            "slug": "hono-bun",
-            "name": "Hono",
-            "bun": true,
-            "tuned": false
         },
         {
             "slug": "nifra",
             "name": "Nifra",
-            "bun": false,
             "tuned": false
         },
         {
             "slug": "node-h3",
             "name": "H3",
-            "bun": false,
             "tuned": false
         },
         {
             "slug": "fastify",
             "name": "Fastify",
-            "bun": false,
             "tuned": false
         },
         {
             "slug": "hapi-tuned",
             "name": "hapi",
-            "bun": false,
             "tuned": true
         },
         {
             "slug": "koa",
             "name": "Koa",
-            "bun": false,
             "tuned": false
         },
         {
             "slug": "express",
             "name": "Express",
-            "bun": false,
+            "tuned": false
+        },
+        {
+            "slug": "hono-node",
+            "name": "Hono",
             "tuned": false
         },
         {
             "slug": "nestjs",
             "name": "NestJS",
-            "bun": false,
             "tuned": false
         }
     ],
@@ -105,16 +88,6 @@
                     "rps": 1169575,
                     "p99": 6.46,
                     "memory": 7.7
-                },
-                "elysia": {
-                    "rps": 1446994,
-                    "p99": 8.58,
-                    "memory": 1.9
-                },
-                "hono-bun": {
-                    "rps": 1305614,
-                    "p99": 8.6,
-                    "memory": 1.8
                 },
                 "nifra": {
                     "rps": 736706,
@@ -145,6 +118,11 @@
                     "rps": 525879,
                     "p99": 20.3,
                     "memory": 7.8
+                },
+                "hono-node": {
+                    "rps": 428313,
+                    "p99": 25.9,
+                    "memory": 10.5
                 },
                 "nestjs": {
                     "rps": 422614,
@@ -178,16 +156,6 @@
                     "p99": 15.7,
                     "memory": 7.6
                 },
-                "elysia": {
-                    "rps": 1264437,
-                    "p99": 11.9,
-                    "memory": 1.9
-                },
-                "hono-bun": {
-                    "rps": 1157751,
-                    "p99": 12.3,
-                    "memory": 1.8
-                },
                 "nifra": {
                     "rps": 297069,
                     "p99": 18.8,
@@ -217,6 +185,11 @@
                     "rps": 273772,
                     "p99": 20,
                     "memory": 7.1
+                },
+                "hono-node": {
+                    "rps": 255249,
+                    "p99": 21.4,
+                    "memory": 9.8
                 },
                 "nestjs": {
                     "rps": 268689,
@@ -250,16 +223,6 @@
                     "p99": 32.8,
                     "memory": 7
                 },
-                "elysia": {
-                    "rps": 1155316,
-                    "p99": 47.4,
-                    "memory": 5.8
-                },
-                "hono-bun": {
-                    "rps": 991391,
-                    "p99": 58.5,
-                    "memory": 6.1
-                },
                 "nifra": {
                     "rps": 1196836,
                     "p99": 23.7,
@@ -290,6 +253,11 @@
                     "p99": 76.6,
                     "memory": 7.8
                 },
+                "hono-node": {
+                    "rps": 794190,
+                    "p99": 37.6,
+                    "memory": 6.8
+                },
                 "nestjs": null
             }
         },
@@ -317,16 +285,6 @@
                     "rps": 355458,
                     "p99": 38.1,
                     "memory": 8.9
-                },
-                "elysia": {
-                    "rps": 322182,
-                    "p99": 29.6,
-                    "memory": 2.2
-                },
-                "hono-bun": {
-                    "rps": 58990,
-                    "p99": 154.4,
-                    "memory": 9.6
                 },
                 "nifra": {
                     "rps": 136495,
@@ -357,6 +315,11 @@
                     "rps": 51498,
                     "p99": 252.2,
                     "memory": 7.2
+                },
+                "hono-node": {
+                    "rps": 85543,
+                    "p99": 132.6,
+                    "memory": 10.3
                 },
                 "nestjs": {
                     "rps": 53813,
@@ -390,16 +353,6 @@
                     "p99": 99.5,
                     "memory": 10.2
                 },
-                "elysia": {
-                    "rps": 330432,
-                    "p99": 81.8,
-                    "memory": 2.5
-                },
-                "hono-bun": {
-                    "rps": 53102,
-                    "p99": 568.4,
-                    "memory": 13
-                },
                 "nifra": {
                     "rps": 140742,
                     "p99": 1930,
@@ -429,6 +382,11 @@
                     "rps": 53352,
                     "p99": 1520,
                     "memory": 7.6
+                },
+                "hono-node": {
+                    "rps": 84413,
+                    "p99": 400.2,
+                    "memory": 10.5
                 },
                 "nestjs": {
                     "rps": 59131,
@@ -462,16 +420,6 @@
                     "p99": 73.8,
                     "memory": 7.5
                 },
-                "elysia": {
-                    "rps": 925608,
-                    "p99": 36.49,
-                    "memory": 1.9
-                },
-                "hono-bun": {
-                    "rps": 627740,
-                    "p99": 145.45,
-                    "memory": 2.7
-                },
                 "nifra": {
                     "rps": 556643,
                     "p99": 52.15,
@@ -501,6 +449,11 @@
                     "rps": 394866,
                     "p99": 38.51,
                     "memory": 7.7
+                },
+                "hono-node": {
+                    "rps": 358579,
+                    "p99": 66.55,
+                    "memory": 7.2
                 },
                 "nestjs": {
                     "rps": 299186,
@@ -534,16 +487,6 @@
                     "p99": 42.35,
                     "memory": 8.3
                 },
-                "elysia": {
-                    "rps": 128254,
-                    "p99": 66.22,
-                    "memory": 3.3
-                },
-                "hono-bun": {
-                    "rps": 221383,
-                    "p99": 39.36,
-                    "memory": 3.3
-                },
                 "nifra": {
                     "rps": 104622,
                     "p99": 65.58,
@@ -558,6 +501,7 @@
                     "p99": 283.27,
                     "memory": 6.1
                 },
+                "hono-node": null,
                 "nestjs": null
             }
         }
