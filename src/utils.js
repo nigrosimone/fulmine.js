@@ -1744,6 +1744,7 @@ let stringPrototypeRepaired = false;
  * A `class extends String` (ioredis has one) leaves String.prototype in dictionary mode, and V8
  * makes a prototype fast again only from a load on an object, never on a primitive string: every
  * charCodeAt or slice in optimized code stays a generic load. Loads through a wrapper repair it.
+ * This can go when the oldest Node supported has https://chromium-review.googlesource.com/c/v8/v8/+/9013940
  */
 function repairStringPrototype() {
     if (stringPrototypeRepaired) {
