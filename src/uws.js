@@ -78,6 +78,8 @@ function loadUWS() {
             );
         }
         warnOnDrift();
+        // µWS takes 4 KB of headers and node 16: it reads this once, when it is loaded
+        process.env.UWS_HTTP_MAX_HEADERS_SIZE ??= String(require("http").maxHeaderSize);
         uWS = /** @type {any} */ (require("uWebSockets.js"));
         try {
             // disable Uwebsockets header

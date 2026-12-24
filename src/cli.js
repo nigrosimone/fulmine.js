@@ -90,8 +90,9 @@ const DIFFERENCES = [
             'values", true), which takes the value as uWS reads it: undecoded, the first one, or none.'
     ],
     [
-        "headers are capped at 4096 bytes by default",
-        "Node allows 16384. Set the UWS_HTTP_MAX_HEADERS_SIZE environment variable if you need more."
+        "headers are capped at 4096 bytes in a worker thread",
+        "The main thread takes 16384, as Node. For a worker set UWS_HTTP_MAX_HEADERS_SIZE=16384 before the\n" +
+            "process starts."
     ],
     [
         "a request body arriving slower than 16KB/s is dropped",

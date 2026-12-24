@@ -94,7 +94,7 @@ Runnable: [`examples/https.js`](../examples/https.js).
 ## Runtime requirements and limits
 
 - **Node 22, 24 and 26, not every version above 22.** µWebSockets.js ships one prebuilt binary per Node ABI and skips the odd lines, so Node 23 and 25 have no binary to load and fail at `require`. `npx fulmine.js verify` says which binary this machine wants and whether it is there. The odd/even model ends with Node 26, so the gap closes on its own.
-- Node.JS max header size is 16384 bytes, while uWebSockets by default is 4096 bytes, so if you need longer headers set the env variable `UWS_HTTP_MAX_HEADERS_SIZE` to max byte count you need.
+- The request line and the headers can take 16384 bytes, the same limit as Node, and `--max-http-header-size` moves it here too. More than that answers 400 and not 431. `UWS_HTTP_MAX_HEADERS_SIZE` in the environment sets it for this server only. In a worker thread it has to be set before the process starts, otherwise the limit there is 4096 bytes.
 - uWebSockets drops a request whose body arrives slower than 16KB/s, and the timeout is not reachable from JavaScript, while Node.JS waits as long as the client needs. Uploads over very slow connections can therefore fail here and succeed on Express. A body stalled for 5 seconds still completes; one stalled for 12 seconds gets its socket reset at around 11.8 seconds.
 
 ## HTTP/3

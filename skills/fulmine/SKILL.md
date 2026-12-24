@@ -61,7 +61,8 @@ files are not Express here.
 - Header names go out lowercase. Tests that compare the raw response head text break, header
   values do not.
 - Body is read only for POST, PUT, PATCH and QUERY. Other methods: `app.set("body methods", [...])`.
-- Max header size is 4 KB, not 16 KB: set env `UWS_HTTP_MAX_HEADERS_SIZE` if needed.
+- Max header size is 16 KB as in Node. In a worker thread it is 4 KB unless env
+  `UWS_HTTP_MAX_HEADERS_SIZE` is set before the process starts.
 - Idle keep-alive timeout is a fixed 10 s, `server.setTimeout()` and `keepAliveTimeout` change
   nothing. Bodies slower than 16 KB/s are dropped.
 - `x-powered-by` is off by default.
