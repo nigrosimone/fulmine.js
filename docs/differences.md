@@ -14,6 +14,7 @@ against [express](https://www.http-probe.com/servers/express.html).
 - `x-powered-by` is disabled by default. Express sends `X-Powered-By: Express` unless you turn it off; Fulmine does not send it unless you turn it on with `app.set("x-powered-by", true)`. The header only tells anyone asking which framework is running.
 - **Header names go out in lowercase.** `res.set("X-Custom", "a")` writes `x-custom: a`, on `app.listen()` and on `http.createServer(app)` alike, and `res.getRawHeaderNames()` returns them lowercased too. The order is not Express's either: `Date` and `Content-Length` come last, written by µWS. Header names are case insensitive and the order of different headers means nothing, so a client sees no difference; a test that compares the raw text of the head does.
 - **`Keep-Alive` says `timeout=10`, not `timeout=5`.** It is µWS's idle timeout for HTTP, fixed in its C++, where node's default `keepAliveTimeout` is 5 seconds. Through `http.createServer(app)` node writes its own pair, so there it is `timeout=5` as on Express.
+- **A `204` never carries a `Content-Length`.** Express sends the one the application sets, so a CORS preflight answered by `cors` has `Content-Length: 0` there and no length here. [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) says a server must not send it with a `204`, and a client does not need it: a `204` has no body by definition.
 
 ## Query strings and request bodies
 

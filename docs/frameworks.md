@@ -1,16 +1,46 @@
 ---
-description: Run Bull Board, Parse Server, Keystone 6 and Feathers on Fulmine.js. What changes in each, the LiveQuery adapter for Parse, the npm override for Keystone and socket.io for Feathers.
+description: Run Medusa, Bull Board, Parse Server, Keystone 6 and Feathers on Fulmine.js. What changes in each, the override for Medusa and Keystone, the LiveQuery adapter for Parse, socket.io for Feathers.
 ---
 
-# Bull Board, Parse Server, Keystone and Feathers
+# Medusa, Bull Board, Parse Server, Keystone and Feathers
 
-These four ship their own Express application, build one inside, or take one from you. None of them needs a plugin
+These five ship their own Express application, build one inside, or take one from you. None of them needs a plugin
 for Fulmine: what to change is below, one section each.
 
 Bull Board is in the [integration suite](./compatibility.md#tested-frameworks), so CI runs it on
-every commit. Parse Server, Keystone and Feathers were run by hand, the same requests on Express and on
+every commit. Medusa, Parse Server, Keystone and Feathers were run by hand, the same requests on Express and on
 Fulmine with the same answers, with the versions written in each section. They need a database to
 start, or an older Express, which is why they are not in the suite.
+
+## Medusa
+
+Tried with Medusa 2.25.5 on PostgreSQL. Medusa uses Express 5 from 2.23. It builds its Express app inside
+`medusa start` and `medusa develop`, and has no option to hand it one. So the way in is the package
+manager: an [override](./migrating.md#when-express-is-somebody-elses-dependency) makes Medusa load
+Fulmine where it asks for Express. No source file of your project changes.
+
+Run it where the lockfile is, which in the Medusa starter is the root of the workspace:
+
+```sh
+npx fulmine.js override
+```
+
+It writes the override for npm, pnpm, yarn or bun, and prints the command that reinstalls. The starter
+uses pnpm: from pnpm 10.26 run [`npx fulmine.js pnpm`](./deployment.md#pnpm) too.
+
+The answers were the same on Express and on Fulmine for the store and the admin API, a cart up to the
+order, login and sessions, uploads and static files, compression, server-sent events and the admin
+dashboard, in production and with `medusa develop`. The OpenTelemetry instrumentation of Medusa reads the
+route names from `app.router.stack`, and finds the same ones.
+
+Three things to know:
+
+- Medusa puts a node server around the app, with `http.createServer`, so Fulmine answers
+  [through `node:http`](./differences.md), the slower of its two ways in.
+- Most of the time of a Medusa request goes in its own work and in the database. The server under it is
+  a small part, so do not expect there the ratios of a benchmark that measures the server alone.
+- With the experimental `MEDUSA_FF_BACKEND_HMR` flag, off by default, a route you add or change is
+  reloaded, but one you delete answers until you restart.
 
 ## Bull Board
 
@@ -133,7 +163,7 @@ Parse's own adapter on Express, and the connection stayed up across Parse's ping
 ## Keystone 6
 
 Tried with @keystone-6/core 8.3. Keystone builds its Express app inside `keystone start`, and has no
-option to hand it one. So the way in is the package manager: an
+option to hand it one. So, as for Medusa, the way in is the package manager: an
 [override](./migrating.md#when-express-is-somebody-elses-dependency) makes every `require("express")`
 in the project load Fulmine, Keystone's own included.
 

@@ -274,8 +274,8 @@ built first by that suite, so what is compared is what their own build produces.
 - ✅ [express-zod-api](https://ez.robintail.cz) through `attachRouting()`, with the app passed in its
   config: validation, thrown http errors, CORS and its 404 (5.33.3 or later)
 
-[Parse Server and Keystone](./frameworks.md) were run by hand rather than in the suite, because each
-needs a database to start.
+[Medusa, Parse Server and Keystone](./frameworks.md) were run by hand rather than in the suite, because
+each needs a database to start.
 
 [Angular SSR](./migrating.md#angular-ssr) works too but is not in that suite: it is an ordinary Express
 `server.ts` plus one line of build configuration.
