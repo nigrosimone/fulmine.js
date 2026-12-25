@@ -142,7 +142,7 @@ one corrupt byte while µWS writes proper utf-8. Both compute the same value; on
 Keep generated filenames and header values ASCII. The rest of what is not compared is in
 `tests/helpers.js`: `x-powered-by`, `content-length` and `transfer-encoding`.
 
-Two more are differences this project has looked at and decided to keep, the way `fuzz:wire` keeps
+Three more are differences this project has looked at and decided to keep, the way `fuzz:wire` keeps
 `closeThenPipelined`. Each is narrow and one named function, so a reader can see what it excludes:
 
 - **A header set after `res.write()`**, `headerAfterWrite`, decided on 2026-09-11. Express flushes
@@ -156,6 +156,11 @@ Two more are differences this project has looked at and decided to keep, the way
   Here the response is complete, and uWS forbids closing a connection after `end()`, so the client
   waits for a body the HEAD never carries. It takes that pair of callbacks, Express with no answer
   and this framework with a timeout. Seeds 2370023460 and 2482457560.
+- **A 205 cut after `res.write()`**, `resetContentCut`, decided on 2026-12-25. The handler writes and
+  then fails, and both destroy the socket. Node's cork decides whether Express's head had left, which
+  the fuzzer takes as one answer because the body then fails, but fetch reads no body on a 205, so the
+  head alone looks like an answer. It takes a write and then a failure, Express with a 205 and this
+  framework with the connection dropped. Seed 2772073349.
 
 It was checked the way the rest of this file is: with the exception in, three fixed bugs put back
 one at a time were still reported, so it does not blind the tool. A second exception, a missing

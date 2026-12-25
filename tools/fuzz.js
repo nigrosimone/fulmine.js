@@ -2037,6 +2037,36 @@ function headerAfterWrite(plan, express, fulmine) {
     });
 }
 
+// What fails once the head is out, and leaves the final handler to destroy the socket.
+const FAILS_AFTER_WRITE = /\.(send|sendStatus|redirect)\(|\bnext\(|\bthrow /;
+
+/**
+ * The third difference kept, decided 2026-12-25. A 205 cut after res.write(): both destroy the
+ * socket, and node's cork decides whether express's head had left. answerOf() takes the two as one
+ * answer when the body fails, but fetch reads no body on a 205, so there the head alone looks like
+ * an answer. Narrow: a write then a failure in the plan, express with a 205, this framework with
+ * the connection dropped. Seed 2772073349.
+ *
+ * @param {any} plan
+ * @param {{line: string}} express
+ * @param {{line: string}} fulmine
+ * @returns {boolean}
+ */
+function resetContentCut(plan, express, fulmine) {
+    if (!/^205 \| .*\| ""$/.test(express.line)) return false;
+    if (!fulmine.line.startsWith("transport:") || fulmine.line === "transport: timeout") return false;
+    return everyProgram(plan).some((program) => {
+        const wrote = program.statements.findIndex((statement) => statement.includes(".write("));
+        return (
+            wrote !== -1 &&
+            program.statements.slice(wrote + 1).some((s) => SETS_A_HEADER.test(s) || FAILS_AFTER_WRITE.test(s))
+        );
+    });
+}
+
+/** The differences kept, each one narrow. */
+const KEPT = [headerAfterWrite, errorAfterFinished, resetContentCut];
+
 let nextPort = 15000;
 
 /**
@@ -2081,7 +2111,7 @@ async function runPlan(plan, stopAtFirst) {
             answerOf(portB, url, method, plan.headers, undefined, body)
         ]);
         checked++;
-        if (ra.line !== rb.line && !headerAfterWrite(plan, ra, rb) && !errorAfterFinished(plan, ra, rb)) {
+        if (ra.line !== rb.line && !KEPT.some((kept) => kept(plan, ra, rb))) {
             divergences.push({ url, method, express: ra.line, fulmine: rb.line });
             if (stopAtFirst) stop = true;
         } else if (ra.line === rb.line && ra.etag && ra.etag === rb.etag) {
