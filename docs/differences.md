@@ -38,6 +38,9 @@ against [express](https://www.http-probe.com/servers/express.html).
   reset before it reads the answer, as with nginx or Kestrel. Reading gigabytes that nobody uses, for
   thousands of clients, fills the kernel buffers. Through `http.createServer(app)` node decides, as
   on Express.
+- **`finish` and `close` come before `res.end()` returns.** On Express they come a moment later, so a
+  listener added after `res.end()` still hears them there and not here. The order of all the events is
+  in [Cancelled requests](./cancellation.md).
 - **The error of an aborted body has no `received`.** When the client hangs up in the middle of a
   body, the error handler gets the same `400` with type `request.aborted` as on Express, but µWS does
   not say how many bytes had arrived. A compressed body is reported too, where body-parser 2.4.0

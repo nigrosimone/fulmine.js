@@ -174,6 +174,7 @@ with the reason for each: [Differences from Express](./docs/differences.md).
 - [Differences from Express](./docs/differences.md): what answers differently and why
 - [WebSockets](./docs/websockets.md): `app.ws()` and socket.io
 - [Raw µWS routes](./docs/uws-routes.md): `app.uws()`, a route with µWS's own `(res, req)` and no Express layer
+- [Cancelled requests and body limits](./docs/cancellation.md): what happens when the client goes before the answer
 - [Compatibility](./docs/compatibility.md): the API checklist, tested middlewares, frameworks and view engines
 - [Compared with the others](./docs/compare.md): ultimate-express, hyper-express, Fastify, Bun, raw µWS
 - [Examples](./examples/README.md): one runnable file per feature
