@@ -78,6 +78,40 @@ test("override writes pnpm-workspace.yaml for pnpm, which pnpm 11 reads and pack
     assert.match(run(["override", pnpm]).out, /already says npm:fulmine\.js/);
 });
 
+// pnpm 10 ignores the workspace overrides as soon as package.json has any, pnpm 11 reads only them
+test("override writes both files for pnpm when package.json has overrides or resolutions of its own", () => {
+    for (const own of [{ pnpm: { overrides: { ms: "2.1.3" } } }, { resolutions: { ms: "2.1.3" } }]) {
+        const dir = fixture({ "package.json": JSON.stringify(own) + "\n", "pnpm-lock.yaml": "" });
+        const { code, out } = run(["override", dir]);
+        assert.strictEqual(code, 0, out);
+        assert.strictEqual(readJson(dir, "package.json").pnpm.overrides.express, WANTED);
+        assert.match(fs.readFileSync(path.join(dir, "pnpm-workspace.yaml"), "utf8"), /"express": "npm:fulmine\.js/);
+        assert.match(out, /pnpm 10 then reads only those/);
+        assert.match(run(["override", dir]).out, /nothing to change/);
+    }
+});
+
+test("override finds the half that is missing for pnpm, and somebody else's express in package.json", () => {
+    const half = fixture({
+        "package.json": JSON.stringify({ pnpm: { overrides: { ms: "2.1.3" } } }) + "\n",
+        "pnpm-lock.yaml": "",
+        "pnpm-workspace.yaml": `overrides:\n  "express": "${WANTED}"\n`
+    });
+    const { code, out } = run(["override", half]);
+    assert.strictEqual(code, 0, out);
+    assert.doesNotMatch(out, /added to pnpm-workspace/);
+    assert.deepStrictEqual(readJson(half, "package.json").pnpm.overrides, { ms: "2.1.3", express: WANTED });
+
+    const theirs = fixture({
+        "package.json": JSON.stringify({ resolutions: { express: "^5.1.0" } }) + "\n",
+        "pnpm-lock.yaml": ""
+    });
+    const refused = run(["override", theirs]);
+    assert.strictEqual(refused.code, 1);
+    assert.match(refused.out, /which is not this package/);
+    assert.strictEqual(fs.existsSync(path.join(theirs, "pnpm-workspace.yaml")), false);
+});
+
 test("override writes resolutions for yarn", () => {
     const yarn = fixture({ "package.json": "{}\n", "yarn.lock": "" });
     assert.strictEqual(run(["override", yarn]).code, 0);
@@ -279,6 +313,16 @@ test("pnpm writes the direct dependency and the override, and leaves what is alr
     assert.strictEqual(again.code, 0);
     assert.match(again.out, /Nothing to change/);
     assert.strictEqual(fs.readFileSync(path.join(dir, "pnpm-workspace.yaml"), "utf8"), workspace);
+});
+
+test("pnpm writes its override in package.json too when pnpm 10 reads only that one", () => {
+    const dir = fixture({ "package.json": JSON.stringify({ pnpm: { overrides: { ms: "2.1.3" } } }) + "\n" });
+    assert.strictEqual(run(["pnpm", dir]).code, 0);
+    assert.deepStrictEqual(readJson(dir, "package.json").pnpm.overrides, {
+        ms: "2.1.3",
+        "fulmine.js>uWebSockets.js": "-"
+    });
+    assert.match(run(["pnpm", dir]).out, /Nothing to change/);
 });
 
 test("pnpm inserts under an existing overrides block, writes the file when there is none, and dry-run writes nothing", () => {

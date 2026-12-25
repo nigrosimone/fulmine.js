@@ -190,6 +190,9 @@ overrides:
     express: "npm:fulmine.js@^5"
 ```
 
+pnpm 10 ignores that file when `package.json` has overrides of its own, under `pnpm.overrides` or
+`resolutions`. In that case write the same line under `pnpm.overrides` too, which `override` does.
+
 On pnpm 10.26 and newer, run [`npx fulmine.js pnpm`](./deployment.md#pnpm) as well, and on npm 12
 the [two commands](./deployment.md#npm-12), or the install refuses the git dependency fulmine has.
 

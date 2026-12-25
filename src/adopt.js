@@ -61,6 +61,9 @@ const MANAGERS = {
     bun: { keys: ["overrides"], reinstall: "rm -rf node_modules && bun install", check: `bun why ${SELF}` }
 };
 
+/** Where package.json holds pnpm 10's overrides. */
+const PNPM_KEYS = ["pnpm", "overrides"];
+
 /** A lockfile, and the manager that wrote it. */
 const LOCKFILES = [
     ["pnpm-lock.yaml", "pnpm"],
@@ -199,17 +202,29 @@ function override(argv) {
             // no workspace file yet, it is written below
         }
     }
-    const where = manager === "pnpm" ? "pnpm-workspace.yaml overrides" : keys.join(".");
-
-    const existing = manager === "pnpm" ? pnpmOverride(workspace, REPLACES) : readPath(pkg, [...keys, REPLACES]);
-    if (existing === wanted) {
-        console.log(`${where}.${REPLACES} already says ${wanted}, so there is nothing to change.`);
+    // every place this manager reads, two of them for the pnpm 10 of hidesWorkspaceOverrides()
+    const inPackage = manager !== "pnpm" || hidesWorkspaceOverrides(pkg);
+    const packageKeys = manager === "pnpm" ? PNPM_KEYS : keys;
+    const places = [];
+    if (manager === "pnpm") {
+        places.push({ where: "pnpm-workspace.yaml overrides", says: pnpmOverride(workspace, REPLACES) });
+    }
+    if (inPackage) {
+        const says = readPath(pkg, [...packageKeys, REPLACES]);
+        places.push({
+            where: packageKeys.join("."),
+            says: says ?? (manager === "pnpm" ? readPath(pkg, ["resolutions", REPLACES]) : undefined)
+        });
+    }
+    if (places.every(({ says }) => says === wanted)) {
+        console.log(`${places[0].where}.${REPLACES} already says ${wanted}, so there is nothing to change.`);
         console.log(`Check it took: ${check}`);
         return 0;
     }
-    if (existing !== undefined) {
+    const other = places.find(({ says }) => says !== undefined && says !== wanted);
+    if (other !== undefined) {
         console.error(
-            `${where}.${REPLACES} already says ${JSON.stringify(existing)}, which is not this package.\n` +
+            `${other.where}.${REPLACES} already says ${JSON.stringify(other.says)}, which is not this package.\n` +
                 "Nothing was changed: overwriting somebody else's substitution is not this command's call."
         );
         return 1;
@@ -217,18 +232,23 @@ function override(argv) {
 
     console.log(`${manager}, because ${why}`);
     if (manager === "pnpm") {
-        console.log(`${dryRun ? "would add" : "added"} to pnpm-workspace.yaml:\n`);
-        console.log(`  overrides:\n    ${REPLACES}: "${wanted}"\n`);
-        if (!dryRun) {
-            fs.writeFileSync(workspaceFile, /** @type {string} */ (withPnpmOverride(workspace, REPLACES, wanted)));
+        const rewritten = withPnpmOverride(workspace, REPLACES, wanted);
+        if (rewritten !== undefined) {
+            console.log(`${dryRun ? "would add" : "added"} to pnpm-workspace.yaml:\n`);
+            console.log(`  overrides:\n    ${REPLACES}: "${wanted}"\n`);
+            if (!dryRun) fs.writeFileSync(workspaceFile, rewritten);
         }
-    } else {
-        writePath(pkg, [...keys, REPLACES], wanted);
+        if (inPackage) {
+            console.log("package.json has overrides of its own, and pnpm 10 then reads only those:\n");
+        }
+    }
+    if (inPackage) {
+        writePath(pkg, [...packageKeys, REPLACES], wanted);
         const rewritten = JSON.stringify(pkg, null, indentOf(source)) + "\n";
 
         // the block on its own, so what was added can be read without diffing a whole package.json
         const shown = {};
-        writePath(shown, keys, { [REPLACES]: wanted });
+        writePath(shown, packageKeys, { [REPLACES]: wanted });
         console.log(`${dryRun ? "would add" : "added"} to package.json:\n`);
         console.log(
             JSON.stringify(shown, null, 2)
@@ -365,6 +385,19 @@ function yamlLines(source) {
 }
 
 /**
+ * Whether package.json has overrides, or yarn's resolutions, which pnpm 10 reads too. With any there
+ * it ignores the overrides of pnpm-workspace.yaml, the only ones pnpm 11 reads, so both are written.
+ *
+ * @param {any} pkg the parsed package.json
+ * @returns {boolean}
+ */
+function hidesWorkspaceOverrides(pkg) {
+    return [readPath(pkg, PNPM_KEYS), pkg.resolutions].some(
+        (one) => one !== null && typeof one === "object" && Object.keys(one).length > 0
+    );
+}
+
+/**
  * One entry of the overrides block of a pnpm-workspace.yaml, read by hand: the block is a flat
  * map of quoted or bare keys, and nothing else in the file is looked at.
  *
@@ -472,6 +505,12 @@ function pnpm(argv) {
         changed++;
         console.log(`${dryRun ? "would add" : "added"} to pnpm-workspace.yaml: overrides: { "${UWS_OVERRIDE}": "-" }`);
         if (!dryRun) fs.writeFileSync(workspaceFile, rewritten);
+    }
+    if (hidesWorkspaceOverrides(pkg) && readPath(pkg, [...PNPM_KEYS, UWS_OVERRIDE]) !== "-") {
+        changed++;
+        writePath(pkg, [...PNPM_KEYS, UWS_OVERRIDE], "-");
+        console.log(`${dryRun ? "would add" : "added"} it to package.json too: pnpm 10 reads only the overrides there`);
+        if (!dryRun) fs.writeFileSync(file, JSON.stringify(pkg, null, indentOf(source)) + "\n");
     }
 
     if (!changed) {
