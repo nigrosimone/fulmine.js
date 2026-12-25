@@ -10,7 +10,7 @@ app.get("/test", (req, res) => {
     console.log(res.writableFinished);
     console.log(res.connection.writable);
     res.end("bye", () => {
-        // console.log(res.writable); // express 🐛 true forever...
+        console.log(res.writable); // true forever, as on express
         // res.socket "should be null after end()" per the node documentation, and it is here.
         // Node 26.7.0 changed when node:http detaches it: through 26.6 express answered null
         // too, and from 26.7 the socket is still there inside the callback. Printing it would

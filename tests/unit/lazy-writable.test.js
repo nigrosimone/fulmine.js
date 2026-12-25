@@ -117,6 +117,19 @@ test("writableFinished still answers without a stream, since the response owns i
     assert.strictEqual(res._writableState, undefined, "the response's own getter must not build one");
 });
 
+test("writableEnded is true from end(), also while end() waits for a chunk and if the client goes then", () => {
+    const res = newResponse();
+    res.write("first");
+    res.writingChunk = true;
+    res.end("last");
+    assert.strictEqual(res.finished, false, "end() must be waiting here, or this tests nothing");
+    assert.strictEqual(res.writableEnded, true);
+
+    res.finished = res.aborted = true;
+    assert.strictEqual(res.writableEnded, true);
+    assert.strictEqual(res.writableFinished, false);
+});
+
 test("what is piped in still arrives, and the stream is built under it", async () => {
     const res = newResponse();
     const written = [];

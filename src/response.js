@@ -341,7 +341,7 @@ module.exports = class Response extends LazyWritable {
      * Drops the connection, as node destroys the socket: a download whose source died must leave
      * the client a reset, not a truncated body (LibreChat: `stream.on("error", () => res.destroy())`).
      * A finished or aborted response only tears the stream down, touching an aborted uWS response
-     * is a use after free. writableEnded reads true after this, node keeps it false until end().
+     * is a use after free. aborted is set here too: a synchronous route has no abort handler to do it.
      *
      * @override
      * @param {Error} [error] whatever the caller is destroying the response with
@@ -350,6 +350,7 @@ module.exports = class Response extends LazyWritable {
     destroy(error) {
         if (this.finished !== true && this.aborted !== true) {
             this.finished = true;
+            this.aborted = true;
             this._res.close();
         }
         return super.destroy(error);
@@ -2187,16 +2188,30 @@ module.exports = class Response extends LazyWritable {
      */
     // @ts-expect-error TS2611, the accessor replacing the base property is deliberate
     get writableFinished() {
-        return this.finished;
+        return this.finished && !this.aborted;
     }
 
     /**
-     * The same moment as writableFinished here, end() hands the whole response to uWS. The base
-     * property answered false forever, and LibreChat's agent stream kept writing to a dead response.
+     * True from end(), also while its bytes wait for a drain, and false when the client went before it:
+     * `if (!res.writableEnded)` in a 'close' listener is how an application knows it has to cancel.
      */
     // @ts-expect-error TS2611, the accessor replacing the base property is deliberate
     get writableEnded() {
-        return this.finished;
+        return (this.finished && !this.aborted) || (this.#stream !== null && this.#stream.deferredEnd !== null);
+    }
+
+    /**
+     * node's plain property, true forever. The base one is false once destroyed, and stream.finished()
+     * took that for an answer gone out.
+     */
+    // @ts-expect-error TS2611, the accessor replacing the base property is deliberate
+    get writable() {
+        return true;
+    }
+
+    /** @override */
+    set writable(value) {
+        Object.defineProperty(this, "writable", { configurable: true, enumerable: true, writable: true, value });
     }
 };
 
