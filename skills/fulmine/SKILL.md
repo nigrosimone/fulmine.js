@@ -25,6 +25,7 @@ https://fulmine.sndesign.it/deployment.md under "npm 12"; with npx add the flag,
   Dockerfile that works.
 - A framework that requires Express in its own code: `npx fulmine.js override` writes the
   npm/pnpm/yarn/bun override (`"express": "npm:fulmine.js@^5"`, for pnpm in pnpm-workspace.yaml), then reinstall from clean.
+  On npm remove `package-lock.json` too, not only `node_modules`: npm keeps the Express it finds there.
 - NestJS: `new FulmineExpressAdapter()` from `fulmine.js/nest` in `NestFactory.create`.
 - Angular SSR: `server.ts` takes the one-line change, then `npx fulmine.js angular` marks
   `fulmine.js` and `uWebSockets.js` external in `angular.json`.

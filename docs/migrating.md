@@ -193,8 +193,15 @@ overrides:
 On pnpm 10.26 and newer, run [`npx fulmine.js pnpm`](./deployment.md#pnpm) as well, and on npm 12
 the [two commands](./deployment.md#npm-12), or the install refuses the git dependency fulmine has.
 
-Then reinstall, so the lockfile is rewritten: `rm -rf node_modules` and `npm install`, or the
-equivalent for your manager. `npm ls express` should answer `express@npm:fulmine.js`.
+Then reinstall, so the lockfile is rewritten:
+
+```sh
+rm -rf node_modules package-lock.json && npm install
+```
+
+On npm the lockfile has to go too: npm keeps the `express` it finds there and ignores the override.
+The other versions are resolved again, so read the lockfile diff before you commit it. pnpm, yarn and
+bun need only `node_modules` removed. `npm ls express` should answer `express@npm:fulmine.js`.
 
 Two things to know before you do it. The substitution reaches **every** dependency that asks for
 Express, including ones you have never looked at, so run your own tests afterwards and read

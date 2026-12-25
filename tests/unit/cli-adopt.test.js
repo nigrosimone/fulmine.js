@@ -56,6 +56,8 @@ test("override writes npm's overrides when there is a package-lock", () => {
     assert.strictEqual(code, 0);
     assert.match(out, /npm, because package-lock\.json is here/);
     assert.deepStrictEqual(readJson(dir, "package.json").overrides, { express: WANTED });
+    // with the lockfile left there npm installs express again
+    assert.match(out, /rm -rf node_modules package-lock\.json && npm install/);
 });
 
 test("override writes pnpm-workspace.yaml for pnpm, which pnpm 11 reads and package.json it does not", () => {
@@ -72,6 +74,7 @@ test("override writes pnpm-workspace.yaml for pnpm, which pnpm 11 reads and pack
     );
     assert.strictEqual(fs.readFileSync(path.join(pnpm, "package.json"), "utf8"), "{}\n");
     assert.match(out, /npx fulmine\.js pnpm/);
+    assert.match(out, /rm -rf node_modules && pnpm install/);
     assert.match(run(["override", pnpm]).out, /already says npm:fulmine\.js/);
 });
 

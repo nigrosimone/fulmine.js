@@ -49,11 +49,16 @@ allow-git=root
  * @type {Record<string, {keys: string[], reinstall: string, check: string}>}
  */
 const MANAGERS = {
-    npm: { keys: ["overrides"], reinstall: "npm install", check: "npm ls express" },
-    pnpm: { keys: [], reinstall: "pnpm install", check: "pnpm why express" },
-    yarn: { keys: ["resolutions"], reinstall: "yarn install", check: "yarn why express" },
+    // npm 10, 11 and 12 keep the express a package-lock.json already has, whatever the override says
+    npm: {
+        keys: ["overrides"],
+        reinstall: "rm -rf node_modules package-lock.json && npm install",
+        check: "npm ls express"
+    },
+    pnpm: { keys: [], reinstall: "rm -rf node_modules && pnpm install", check: "pnpm why express" },
+    yarn: { keys: ["resolutions"], reinstall: "rm -rf node_modules && yarn install", check: "yarn why express" },
     // bun aliases through npm's key; the alias hides the name express, so it is asked for by its own
-    bun: { keys: ["overrides"], reinstall: "bun install", check: `bun why ${SELF}` }
+    bun: { keys: ["overrides"], reinstall: "rm -rf node_modules && bun install", check: `bun why ${SELF}` }
 };
 
 /** A lockfile, and the manager that wrote it. */
@@ -237,7 +242,11 @@ function override(argv) {
     }
 
     console.log("Then reinstall, so the lockfile is written again:\n");
-    console.log(`  rm -rf node_modules && ${reinstall}\n`);
+    console.log(`  ${reinstall}\n`);
+    if (manager === "npm") {
+        console.log("The lockfile has to go: npm keeps the express it finds there and ignores the override. The other");
+        console.log("versions are resolved again too, so read the lockfile diff before you commit it.\n");
+    }
     console.log(`It took when \`${check}\` names ${SELF}.\n`);
     if (manager === "pnpm") {
         console.log(
