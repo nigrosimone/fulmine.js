@@ -23,6 +23,7 @@ limitations under the License.
 //   angular [dir]    angular.json's externalDependencies, see src/adopt.js
 //   create <dir>     a new project: server, package.json, a Dockerfile that works, src/create.js
 //   pnpm [dir]       the two lines pnpm needs before it installs this, see src/adopt.js
+//   npm [dir]        the same for npm 12
 
 const fs = require("fs");
 const path = require("path");
@@ -30,7 +31,7 @@ const acorn = require("acorn");
 // the same walk express.testing asserts on
 const { collectRoutes } = require("./testing.js");
 const { verify } = require("./verify.js");
-const { override, angular, pnpm } = require("./adopt.js");
+const { override, angular, pnpm, npm } = require("./adopt.js");
 const { create } = require("./create.js");
 
 /** @typedef {import("./application.js").Application} Application */
@@ -830,6 +831,9 @@ function main(argv) {
     if (command === "pnpm") {
         return pnpm(argv.slice(1));
     }
+    if (command === "npm") {
+        return npm(argv.slice(1));
+    }
     if (command !== "migrate") {
         console.log(`Usage:
   npx ${TO} create <dir>       start a new project: a server, a package.json and a Dockerfile that
@@ -841,6 +845,7 @@ function main(argv) {
                                esbuild otherwise tries to inline a native binary into
   npx ${TO} pnpm [dir]         make a pnpm project install this: pnpm 10.26 and later refuse a git
                                dependency of a dependency, and µWebSockets.js is one
+  npx ${TO} npm [dir]          the same for npm 12, which refuses git dependencies by default
   npx ${TO} profile [entry]    load an application without listening and print what compiling
                                its routes decided, route by route
   npx ${TO} explain <route>    what happens when a request for that route arrives
@@ -848,7 +853,7 @@ function main(argv) {
   npx ${TO} differences        print what behaves differently, without changing anything
 
 Options:
-  --dry-run                    migrate, override, angular, pnpm: say what would change and change nothing`);
+  --dry-run                    migrate, override, angular, pnpm, npm: say what would change and change nothing`);
         return command ? 1 : 0;
     }
 
@@ -934,6 +939,7 @@ Options:
 
     if (changedFiles) {
         console.log(`Remember to install it: npm install ${TO}`);
+        console.log(`npm 12 refuses it with EALLOWGIT until \`npx --allow-git=all ${TO} npm\` is run.`);
         printDifferences();
     }
     return 0;

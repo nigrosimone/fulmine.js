@@ -17,6 +17,10 @@ npx fulmine.js migrate             # rewrite require("express") / import ... fro
 npx fulmine.js differences         # what to check by hand
 ```
 
+On npm 12 every `npx fulmine.js` command, and `npm install fulmine.js`, stops with `EALLOWGIT` until the
+project allows git. This is a default of npm, not a broken package. The two commands that fix it are in
+https://fulmine.sndesign.it/deployment.md under "npm 12"; with npx add the flag, `npx --allow-git=all fulmine.js verify`.
+
 - New project: `npx fulmine.js create my-app` (`--ts` for TypeScript, `--pnpm` for pnpm), with a
   Dockerfile that works.
 - A framework that requires Express in its own code: `npx fulmine.js override` writes the
@@ -45,8 +49,11 @@ files are not Express here.
   µWS. Fix: `git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"`.
 - **pnpm 10.26+** refuses it with `ERR_PNPM_EXOTIC_SUBDEP`. Run `npx fulmine.js pnpm`, then
   `pnpm install`.
-- npm with `allow-git=none` or `allow-git=root` refuses it with `EALLOWGIT`. Allow git, or host
-  µWS in the private registry (see the Deploying page).
+- **npm 12** refuses it with `EALLOWGIT`, its default is `allow-git=none`. The project needs
+  `allow-git=root` in `.npmrc` and µWS in its own `dependencies`, at the spec fulmine pins. After 5.34.7
+  `npx --allow-git=all fulmine.js npm` writes both. Commit `.npmrc` and copy it in the
+  Dockerfile before `npm ci`. npm 11.9 to 11.12 refuse `root` too, a bug: update npm. Where git must
+  stay off, host µWS in the private registry (see the Deploying page).
 - Bun and Deno run it through their own `node:http`: plain HTTP works, but no WebSockets, no TLS
   through `uwsOptions`, no `app.uwsApp`, and no µWS speed.
 

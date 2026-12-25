@@ -295,3 +295,50 @@ test("pnpm inserts under an existing overrides block, writes the file when there
     assert.strictEqual(fs.existsSync(path.join(dir, "pnpm-workspace.yaml")), false);
     assert.strictEqual(fs.readFileSync(path.join(dir, "package.json"), "utf8"), "{}\n");
 });
+
+test("npm writes the direct dependency and allow-git=root, and leaves what is already there alone", () => {
+    const { UWS_SPEC } = require("../../src/adopt.js");
+    const dir = fixture({
+        "package.json": JSON.stringify({ name: "demo", dependencies: { "fulmine.js": "^5" } }, null, 2) + "\n",
+        ".npmrc": "registry=https://registry.internal/"
+    });
+    const dry = run(["npm", dir, "--dry-run"]);
+    assert.strictEqual(dry.code, 0, dry.out);
+    assert.match(dry.out, /would add to package\.json/);
+    assert.match(dry.out, /would add to \.npmrc/);
+    assert.strictEqual(fs.readFileSync(path.join(dir, ".npmrc"), "utf8"), "registry=https://registry.internal/");
+    assert.strictEqual(readJson(dir, "package.json").dependencies["uWebSockets.js"], undefined);
+
+    const first = run(["npm", dir]);
+    assert.strictEqual(first.code, 0, first.out);
+    assert.strictEqual(readJson(dir, "package.json").dependencies["uWebSockets.js"], UWS_SPEC);
+    const npmrc = fs.readFileSync(path.join(dir, ".npmrc"), "utf8");
+    assert.match(npmrc, /^registry=https:\/\/registry\.internal\/\n/);
+    assert.match(npmrc, /^allow-git=root$/m);
+
+    const again = run(["npm", dir]);
+    assert.strictEqual(again.code, 0);
+    assert.match(again.out, /Nothing to change/);
+    assert.strictEqual(fs.readFileSync(path.join(dir, ".npmrc"), "utf8"), npmrc);
+});
+
+test("npm does not overrule an .npmrc that turned git off, and needs a package.json", () => {
+    const off = fixture({ "package.json": "{}\n", ".npmrc": "allow-git=none\n" });
+    const { code, out } = run(["npm", off]);
+    assert.strictEqual(code, 1);
+    assert.match(out, /allow-git=none/);
+    assert.strictEqual(fs.readFileSync(path.join(off, "package.json"), "utf8"), "{}\n");
+    assert.strictEqual(fs.readFileSync(path.join(off, ".npmrc"), "utf8"), "allow-git=none\n");
+
+    const none = run(["npm", fixture({})]);
+    assert.strictEqual(none.code, 1);
+    assert.match(none.out, /no package\.json/);
+});
+
+test("the git policy is the last one an .npmrc names, a comment is not one", () => {
+    const { npmGitPolicy } = require("../../src/adopt.js");
+    assert.strictEqual(npmGitPolicy(""), undefined);
+    assert.strictEqual(npmGitPolicy("; allow-git=all\n# allow-git=all\n"), undefined);
+    assert.strictEqual(npmGitPolicy("allow-git = all\r\nregistry=x\r\n"), "all");
+    assert.strictEqual(npmGitPolicy("allow-git=all\nallow-git=root\n"), "root");
+});

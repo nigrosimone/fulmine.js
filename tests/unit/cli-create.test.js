@@ -167,7 +167,7 @@ test("create --pnpm makes the project own uWebSockets.js, which is what pnpm nee
     });
     assert.ok(fs.existsSync(path.join(byAgent, "agent", "pnpm-workspace.yaml")));
 
-    // and an npm start does not carry any of it
+    // and an npm start does not carry the workspace file
     const plain = scratch();
     execFileSync(process.execPath, [cli, "create", "plain"], {
         cwd: plain,
@@ -175,4 +175,20 @@ test("create --pnpm makes the project own uWebSockets.js, which is what pnpm nee
         env: { ...process.env, npm_config_user_agent: "npm/11.0.0 node/v26.0.0 linux x64" }
     });
     assert.ok(!fs.existsSync(path.join(plain, "plain", "pnpm-workspace.yaml")));
+});
+
+test("create makes the project own uWebSockets.js and allows git for it, which is what npm 12 needs", () => {
+    const { UWS_SPEC, npmGitPolicy } = require("../../src/adopt.js");
+    const parent = scratch();
+    const { code, out } = run(["create", "demo"], parent);
+    assert.strictEqual(code, 0, out);
+    const project = path.join(parent, "demo");
+    const pkg = JSON.parse(fs.readFileSync(path.join(project, "package.json"), "utf8"));
+    assert.strictEqual(pkg.dependencies["uWebSockets.js"], UWS_SPEC);
+    assert.strictEqual(npmGitPolicy(fs.readFileSync(path.join(project, ".npmrc"), "utf8")), "root");
+    // npm ci in the image reads it too
+    assert.match(fs.readFileSync(path.join(project, "Dockerfile"), "utf8"), /^COPY package\*\.json \.npmrc \.\/$/m);
+
+    run(["create", "with-pnpm", "--pnpm"], parent);
+    assert.ok(!fs.existsSync(path.join(parent, "with-pnpm", ".npmrc")), "pnpm reads its own file");
 });

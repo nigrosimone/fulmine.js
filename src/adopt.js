@@ -18,6 +18,7 @@ limitations under the License.
 //   override   a framework requires express in its own code, so the package manager answers it
 //   angular    the esbuild server bundle cannot inline uWS's binary, two externalDependencies
 //   pnpm       pnpm >= 10.26 refuses a git dependency of a dependency, the project takes it on itself
+//   npm        npm 12 refuses every git dependency by default, the same and allow-git=root
 
 "use strict";
 
@@ -35,6 +36,12 @@ const UWS = "uWebSockets.js";
 const UWS_SPEC = /** @type {string} */ (require("../package.json").dependencies[UWS]);
 /** The pnpm override that drops this package's own copy, so the project's direct one is the only one. */
 const UWS_OVERRIDE = `${SELF}>${UWS}`;
+
+/** What goes in .npmrc for npm 12, whose default is allow-git=none. root is what package.json itself names. */
+const NPMRC = `; npm 12 refuses git dependencies by default, root allows the ones in package.json: uWebSockets.js
+; npm 11.9 to 11.12 refuse those too, a bug: update npm if the install says EALLOWGIT
+allow-git=root
+`;
 
 /**
  * Where each manager keeps its substitutions in package.json, and how to check it took. pnpm has
@@ -237,6 +244,9 @@ function override(argv) {
             `pnpm 10.26 and newer also refuse the git dependency this package has: run \`npx ${SELF} pnpm\` too.\n`
         );
     }
+    if (manager === "npm") {
+        console.log(`npm 12 refuses the git dependency this package has: run \`npx ${SELF} npm\` too.\n`);
+    }
     if (manager === "bun") {
         console.log("On bun there is no µWebSockets.js, a native node addon bun does not load, so app.listen()");
         console.log("serves through bun's node:http. Plain HTTP answers as on node; WebSockets, uwsOptions and");
@@ -391,6 +401,31 @@ function withPnpmOverride(source, name = UWS_OVERRIDE, value = "-") {
 }
 
 /**
+ * Makes µWebSockets.js a dependency of the project itself, at the spec this package pins.
+ *
+ * @param {string} file the package.json
+ * @param {any} pkg it, parsed
+ * @param {string} source it, as it was read
+ * @param {boolean} dryRun
+ * @returns {boolean} whether there was something to change
+ */
+function ownUws(file, pkg, source, dryRun) {
+    const existing = readPath(pkg, ["dependencies", UWS]);
+    if (existing === UWS_SPEC) {
+        console.log(`dependencies.${UWS} already says ${UWS_SPEC}`);
+        return false;
+    }
+    if (existing !== undefined) {
+        console.log(`dependencies.${UWS} says ${JSON.stringify(existing)}, and this package pins ${UWS_SPEC}:`);
+        console.log("the pin is what the code here was tested against, so it is the one written.");
+    }
+    writePath(pkg, ["dependencies", UWS], UWS_SPEC);
+    console.log(`${dryRun ? "would add" : "added"} to package.json: "dependencies": { "${UWS}": "${UWS_SPEC}" }`);
+    if (!dryRun) fs.writeFileSync(file, JSON.stringify(pkg, null, indentOf(source)) + "\n");
+    return true;
+}
+
+/**
  * npx fulmine.js pnpm [dir] [--dry-run]
  *
  * Makes a pnpm project install this package: µWebSockets.js as a direct dependency at the pinned
@@ -413,20 +448,7 @@ function pnpm(argv) {
     }
     const { data: pkg, source } = read;
 
-    let changed = 0;
-    const existing = readPath(pkg, ["dependencies", UWS]);
-    if (existing === UWS_SPEC) {
-        console.log(`dependencies.${UWS} already says ${UWS_SPEC}`);
-    } else {
-        if (existing !== undefined) {
-            console.log(`dependencies.${UWS} says ${JSON.stringify(existing)}, and this package pins ${UWS_SPEC}:`);
-            console.log("the pin is what the code here was tested against, so it is the one written.");
-        }
-        writePath(pkg, ["dependencies", UWS], UWS_SPEC);
-        changed++;
-        console.log(`${dryRun ? "would add" : "added"} to package.json: "dependencies": { "${UWS}": "${UWS_SPEC}" }`);
-        if (!dryRun) fs.writeFileSync(file, JSON.stringify(pkg, null, indentOf(source)) + "\n");
-    }
+    let changed = ownUws(file, pkg, source, dryRun) ? 1 : 0;
 
     let workspace = "";
     try {
@@ -455,15 +477,89 @@ function pnpm(argv) {
     return 0;
 }
 
+/**
+ * What an .npmrc says about git dependencies.
+ *
+ * @param {string} source the file, or ""
+ * @returns {string|undefined} all, root or none, and nothing when it does not say
+ */
+function npmGitPolicy(source) {
+    // the last one wins, as in npm
+    const found = [...source.matchAll(/^[ \t]*allow-git[ \t]*=[ \t]*["']?(\w+)/gm)];
+    return found.at(-1)?.[1];
+}
+
+/**
+ * npx fulmine.js npm [dir] [--dry-run]
+ *
+ * Makes an npm 12 project install this package: µWebSockets.js as a direct dependency at the
+ * pinned spec, and allow-git=root in .npmrc. npm 10 and 11 install the result too.
+ *
+ * @param {string[]} argv everything after the command name
+ * @returns {number} exit code
+ */
+function npm(argv) {
+    const dryRun = argv.includes("--dry-run");
+    const dir = path.resolve(argv.find((arg) => !arg.startsWith("--")) ?? ".");
+    const file = path.join(dir, "package.json");
+    const npmrcFile = path.join(dir, ".npmrc");
+
+    const read = readJson(file);
+    if ("error" in read) {
+        console.error(read.code === "ENOENT" ? `no package.json in ${dir}` : read.error);
+        return 1;
+    }
+
+    let npmrc = "";
+    try {
+        npmrc = fs.readFileSync(npmrcFile, "utf8");
+    } catch {
+        // no .npmrc yet, it is written below
+    }
+    const policy = npmGitPolicy(npmrc);
+    if (policy === "none") {
+        console.error(
+            ".npmrc says allow-git=none, so somebody turned git dependencies off here. Nothing was changed.\n" +
+                "Set it to root and run this again, or serve µWebSockets.js from your own registry:\n" +
+                "docs/deployment.md, behind a private registry."
+        );
+        return 1;
+    }
+
+    let changed = ownUws(file, read.data, read.source, dryRun) ? 1 : 0;
+    if (policy !== undefined) {
+        console.log(`.npmrc already says allow-git=${policy}`);
+    } else {
+        changed++;
+        console.log(`${dryRun ? "would add" : "added"} to .npmrc: allow-git=root`);
+        if (!dryRun) fs.writeFileSync(npmrcFile, npmrc + (npmrc && !npmrc.endsWith("\n") ? "\n" : "") + NPMRC);
+    }
+
+    if (!changed) {
+        console.log("\nNothing to change.");
+        return 0;
+    }
+    console.log(`\nThen \`npm install ${SELF}\`. µWebSockets.js is now the project's own dependency, and root allows`);
+    console.log("only the git dependencies your package.json names. Commit .npmrc, and copy it in the Dockerfile");
+    console.log("before `npm ci`.");
+    console.log(
+        `When this package moves its pin, run this again: \`npx fulmine.js verify\` says when the two differ.\n`
+    );
+    return 0;
+}
+
 module.exports = {
     override,
     angular,
     pnpm,
+    npm,
+    npmGitPolicy,
     detectManager,
     serverBuilds,
     indentOf,
     withPnpmOverride,
     pnpmOverride,
     UWS_SPEC,
-    UWS_OVERRIDE
+    UWS_OVERRIDE,
+    NPMRC
 };

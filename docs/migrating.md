@@ -13,6 +13,8 @@ import in your entry file, or use the CLI to update a whole project.
 npm install fulmine.js
 ```
 
+If npm 12 stops with `EALLOWGIT`, [two commands](./deployment.md#npm-12) let it through.
+
 ```js
 const express = require("express"); // [!code --]
 const express = require("fulmine.js"); // [!code ++]
@@ -188,8 +190,8 @@ overrides:
     express: "npm:fulmine.js@^5"
 ```
 
-On pnpm 10.26 and newer, run [`npx fulmine.js pnpm`](./deployment.md#pnpm) as well, or the install refuses the
-git dependency fulmine has.
+On pnpm 10.26 and newer, run [`npx fulmine.js pnpm`](./deployment.md#pnpm) as well, and on npm 12
+the [two commands](./deployment.md#npm-12), or the install refuses the git dependency fulmine has.
 
 Then reinstall, so the lockfile is rewritten: `rm -rf node_modules` and `npm install`, or the
 equivalent for your manager. `npm ls express` should answer `express@npm:fulmine.js`.

@@ -95,12 +95,12 @@ Middleware and extras
 
 Tools
 
-| file        | what it is                                                                                            |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| `cli.js`    | `npx fulmine migrate / profile / explain / verify / differences / override / angular / create / pnpm` |
-| `verify.js` | whether this machine and image can load the binary at all                                             |
-| `adopt.js`  | `angular` and `pnpm`, the two commands that edit a JSON file instead of source                        |
-| `create.js` | `npx fulmine.js create`, a new project with a Dockerfile that works                                   |
+| file        | what it is                                                                                                  |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `cli.js`    | `npx fulmine migrate / profile / explain / verify / differences / override / angular / create / pnpm / npm` |
+| `verify.js` | whether this machine and image can load the binary at all                                                   |
+| `adopt.js`  | `override`, `angular`, `pnpm` and `npm`, the commands that edit a config file                               |
+| `create.js` | `npx fulmine.js create`, a new project with a Dockerfile that works                                         |
 
 Declarations
 

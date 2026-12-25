@@ -15,11 +15,18 @@ const cli = path.join(__dirname, "../../src/cli.js");
 
 /**
  * @param {string[]} args
+ * @param {string} [npm] the version that starts it, since verify answers for that one
+ * @param {string} [userconfig] the user's own .npmrc, none by default
  * @returns {{code: number, out: string}}
  */
-function run(args) {
+function run(args, npm = "", userconfig = path.join(os.tmpdir(), "fulmine-no-such-npmrc")) {
+    const env = {
+        ...process.env,
+        npm_config_user_agent: npm && `npm/${npm} node/v26.0.0 linux x64`,
+        npm_config_userconfig: userconfig
+    };
     try {
-        return { code: 0, out: execFileSync(process.execPath, [cli, ...args], { encoding: "utf8" }) };
+        return { code: 0, out: execFileSync(process.execPath, [cli, ...args], { encoding: "utf8", env }) };
     } catch (err) {
         const failure = /** @type {any} */ (err);
         return { code: failure.status ?? 1, out: `${failure.stdout ?? ""}${failure.stderr ?? ""}` };
@@ -80,7 +87,8 @@ test("a dependency that needs a different API is a note, not a failure", () => {
     assert.match(out, /note {2}socket\.io needs a different API here/);
     assert.match(out, /io\.attachApp\(app\.uwsApp\)/);
     assert.match(out, /note {2}ws needs a different API here/);
-    assert.match(out, /2 thing\(s\) worth reading/);
+    // the two and the one about npm 12
+    assert.match(out, /3 thing\(s\) worth reading/);
 });
 
 /** An application with one of each shape explain has something to say about. */
@@ -136,7 +144,7 @@ test("explain says what to type when given nothing", () => {
 
 test("the usage text lists every command", () => {
     const { out } = run([]);
-    for (const command of ["migrate", "profile", "explain", "verify", "differences", "create", "pnpm"]) {
+    for (const command of ["migrate", "profile", "explain", "verify", "differences", "create", "pnpm", "npm"]) {
         assert.match(out, new RegExp(`\\b${command}\\b`), command);
     }
 });
@@ -196,4 +204,65 @@ test("verify accepts pnpm when the setting is off, the version is older, or µWe
         "pnpm-workspace.yaml": "overrides:\n  uWebSockets.js: 20.69.0\n"
     });
     assert.match(run(["verify", registry]).out, /ok {4}pnpm, with µWebSockets\.js overridden to 20\.69\.0/);
+});
+
+test("verify fails under npm 12, whose default refuses git dependencies, and says so before it", () => {
+    const dir = fixture({ "package.json": "{}" });
+    const refused = run(["verify", dir], "12.2.3");
+    assert.strictEqual(refused.code, 1, "an install that fails stops everything after it");
+    assert.match(refused.out, /NO {4}npm 12 will refuse to install this/);
+    assert.match(refused.out, /EALLOWGIT/);
+    assert.match(refused.out, /npx --allow-git=all fulmine\.js npm/);
+
+    const older = run(["verify", dir], "11.21.3");
+    assert.strictEqual(older.code, 0, "npm 11 installs it");
+    assert.match(older.out, /note {2}npm 12 will refuse to install this/);
+
+    // what the project declares comes before what started this
+    const declared = fixture({ "package.json": JSON.stringify({ packageManager: "npm@12.0.2" }) });
+    assert.strictEqual(run(["verify", declared], "11.21.3").code, 1);
+});
+
+test("verify accepts what `npx fulmine.js npm` writes, and names the npm 11 that refuses it anyway", () => {
+    const dir = fixture({ "package.json": "{}" });
+    assert.strictEqual(run(["npm", dir]).code, 0);
+    const fixed = run(["verify", dir], "12.2.3");
+    assert.strictEqual(fixed.code, 0, fixed.out);
+    assert.match(fixed.out, /ok {4}npm, with µWebSockets\.js as the project's own dependency at the pin/);
+
+    for (const version of ["11.9.0", "11.12.1"]) {
+        const broken = run(["verify", dir], version);
+        assert.strictEqual(broken.code, 1, version);
+        assert.match(broken.out, /a bug of npm 11\.9 to 11\.12/);
+    }
+    for (const version of ["11.8.0", "11.13.0"]) {
+        assert.strictEqual(run(["verify", dir], version).code, 0, version);
+    }
+
+    const stale = fixture({
+        "package.json": JSON.stringify({
+            dependencies: { "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.60.0" }
+        }),
+        ".npmrc": "allow-git=root\n"
+    });
+    const noted = run(["verify", stale], "12.2.3");
+    assert.strictEqual(noted.code, 0, "an older pin installs, it is a note");
+    assert.match(noted.out, /note {2}npm, with µWebSockets.js as the project's own dependency at github:.*v20.60.0/);
+});
+
+test("verify reads the npm policy from the project, then from the user, and a registry needs neither", () => {
+    const rootOnly = fixture({ "package.json": "{}", ".npmrc": "allow-git=root\n" });
+    const unnamed = run(["verify", rootOnly], "12.2.3");
+    assert.strictEqual(unnamed.code, 1);
+    assert.match(unnamed.out, /package\.json does not name µWebSockets\.js/);
+
+    const user = fixture({ ".npmrc": "allow-git=all\n" });
+    const plain = fixture({ "package.json": "{}" });
+    assert.match(run(["verify", plain], "12.2.3", path.join(user, ".npmrc")).out, /ok {4}npm, with allow-git=all/);
+
+    const off = fixture({ "package.json": "{}", ".npmrc": "allow-git=none\n" });
+    assert.strictEqual(run(["verify", off], "11.21.3", path.join(user, ".npmrc")).code, 1, "the project's comes first");
+
+    const registry = fixture({ "package.json": JSON.stringify({ overrides: { "uWebSockets.js": "20.72.0" } }) });
+    assert.match(run(["verify", registry], "12.2.3").out, /ok {4}npm, with µWebSockets\.js overridden to 20\.72\.0/);
 });

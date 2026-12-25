@@ -21,8 +21,9 @@ limitations under the License.
 "use strict";
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
-const { detectManager, UWS_SPEC, UWS_OVERRIDE } = require("./adopt.js");
+const { detectManager, npmGitPolicy, UWS_SPEC, UWS_OVERRIDE } = require("./adopt.js");
 
 // The oldest glibc the pinned uWS binaries are built against. A runtime older than this loads the
 // file and then fails on a symbol, which is a worse error than not finding it at all.
@@ -289,16 +290,99 @@ function checkDependencies(dir) {
 const PNPM_BLOCKS_GIT_SUBDEPS = [10, 26];
 
 /**
+ * @param {string} file
+ * @returns {string} what it holds, or "" when it is not there
+ */
+function readText(file) {
+    try {
+        return fs.readFileSync(file, "utf8");
+    } catch {
+        return "";
+    }
+}
+
+/**
+ * Whether npm will install this at all: npm 12 refuses git dependencies unless .npmrc allows them,
+ * the project's or the user's, and with root only the ones package.json itself names.
+ *
+ * @param {string} dir
+ * @param {any} pkg the parsed package.json
+ * @returns {ReturnType<typeof result>}
+ */
+function checkNpm(dir, pkg) {
+    const registry = pkg.overrides?.["uWebSockets.js"];
+    if (typeof registry === "string" && /^[~^]?\d/.test(registry)) {
+        return result("ok", `npm, with µWebSockets.js overridden to ${registry} from a registry`);
+    }
+
+    const userConfig = process.env.npm_config_userconfig || path.join(os.homedir(), ".npmrc");
+    const policy = npmGitPolicy(readText(path.join(dir, ".npmrc"))) ?? npmGitPolicy(readText(userConfig));
+    // the project's own word first, then the npm that started this
+    const version =
+        /^npm@(\d+)\.(\d+)/.exec(pkg.packageManager ?? "") ??
+        /^npm\/(\d+)\.(\d+)/.exec(process.env.npm_config_user_agent ?? "");
+    const major = version ? Number(version[1]) : undefined;
+    const minor = version ? Number(version[2]) : 0;
+    const own = pkg.dependencies?.["uWebSockets.js"];
+    const fix =
+        "`npx --allow-git=all fulmine.js npm` writes the two lines that let it through, see docs/deployment.md.";
+
+    if (policy === "all") {
+        return result("ok", "npm, with allow-git=all in .npmrc");
+    }
+    if (policy === "none") {
+        return result("no", "npm will refuse to install this: .npmrc says allow-git=none", "see docs/deployment.md.");
+    }
+    if (policy === "root" && typeof own !== "string") {
+        return result(
+            "no",
+            "npm will refuse to install this: allow-git=root, and package.json does not name µWebSockets.js",
+            fix
+        );
+    }
+    if (policy === "root" && major === 11 && minor >= 9 && minor <= 12) {
+        return result(
+            "no",
+            `npm 11.${minor} refuses a git dependency even with allow-git=root`,
+            "a bug of npm 11.9 to 11.12: `npm install -g npm@11` brings one without it."
+        );
+    }
+    if (policy === "root" && own !== UWS_SPEC) {
+        return result(
+            "note",
+            `npm, with µWebSockets.js as the project's own dependency at ${own}`,
+            `this package pins ${UWS_SPEC} and was tested against it. \`npx fulmine.js npm\` writes the pin.`
+        );
+    }
+    if (policy === "root") {
+        return result("ok", "npm, with µWebSockets.js as the project's own dependency at the pin this package uses");
+    }
+    if (major !== undefined && major >= 12) {
+        return result(
+            "no",
+            `npm ${major} will refuse to install this`,
+            `its default is allow-git=none and µWebSockets.js comes from git: EALLOWGIT.\n        ${fix}`
+        );
+    }
+    return result(
+        "note",
+        "npm 12 will refuse to install this, npm 11 and older do not",
+        `from npm 12 the default is allow-git=none and µWebSockets.js comes from git: EALLOWGIT.\n        ${fix}`
+    );
+}
+
+/**
  * Whether pnpm will install this at all: 10.26 and later refuse a git dependency of a dependency
  * unless the project has the two lines `npx fulmine.js pnpm` writes, read from pnpm-workspace.yaml
  * as pnpm 11 reads them.
  *
  * @param {string} dir
  * @param {any} pkg the parsed package.json
- * @returns {ReturnType<typeof result>|undefined} nothing to say for npm and yarn
+ * @returns {ReturnType<typeof result>|undefined} nothing to say for yarn and bun
  */
 function checkPackageManager(dir, pkg) {
     const { manager, why } = detectManager(dir, pkg);
+    if (manager === "npm") return checkNpm(dir, pkg);
     if (manager !== "pnpm") return undefined;
 
     const declared = /^pnpm@(\d+)\.(\d+)/.exec(pkg.packageManager ?? "");
@@ -310,12 +394,8 @@ function checkPackageManager(dir, pkg) {
         }
     }
 
-    let workspace = "";
-    try {
-        workspace = fs.readFileSync(path.join(dir, "pnpm-workspace.yaml"), "utf8");
-    } catch {
-        // no workspace file, so every setting is at its default
-    }
+    // no workspace file reads as "", every setting at its default
+    const workspace = readText(path.join(dir, "pnpm-workspace.yaml"));
 
     // the recipe: the project owns the git dependency, and the copy this package asks for is dropped.
     // Only the dots need escaping today, every metacharacter is, so the name stays a literal

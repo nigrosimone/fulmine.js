@@ -22,7 +22,7 @@ limitations under the License.
 
 const fs = require("fs");
 const path = require("path");
-const { withPnpmOverride, UWS_SPEC } = require("./adopt.js");
+const { withPnpmOverride, UWS_SPEC, NPMRC } = require("./adopt.js");
 
 const SELF = "fulmine.js";
 
@@ -79,10 +79,9 @@ app.listen(port, () => {
 /**
  * @param {string} name the package name, from the directory
  * @param {boolean} ts
- * @param {boolean} pnpm the project also owns µWebSockets.js, see `npx fulmine.js pnpm`
  * @returns {string}
  */
-function packageSource(name, ts, pnpm) {
+function packageSource(name, ts) {
     const pkg = {
         name,
         version: "0.1.0",
@@ -95,7 +94,8 @@ function packageSource(name, ts, pnpm) {
                   dev: "node --watch --experimental-strip-types src/server.ts"
               }
             : { start: "node server.js", dev: "node --watch server.js" },
-        dependencies: { [SELF]: `^${MAJOR}`, ...(pnpm ? { "uWebSockets.js": UWS_SPEC } : {}) },
+        // npm 12 and pnpm refuse a git dependency of a dependency, so the project owns it
+        dependencies: { [SELF]: `^${MAJOR}`, "uWebSockets.js": UWS_SPEC },
         ...(ts ? { devDependencies: { "@types/node": `^${nodeMajor()}`, typescript: "^5" } } : {}),
         engines: { node: ">=22" }
     };
@@ -127,7 +127,7 @@ const TSCONFIG = `{
  */
 function dockerfileSource(ts, pnpm) {
     const major = nodeMajor();
-    const manifests = pnpm ? "package.json pnpm-lock.yaml pnpm-workspace.yaml" : "package*.json";
+    const manifests = pnpm ? "package.json pnpm-lock.yaml pnpm-workspace.yaml" : "package*.json .npmrc";
     const install = pnpm ? "npm install -g pnpm@11 && pnpm install --frozen-lockfile" : "npm ci";
     const build = ts
         ? `COPY ${manifests} tsconfig.json ./
@@ -174,11 +174,11 @@ const INDEX_HTML = `<!doctype html>
  */
 function projectFiles(name, ts, pnpm) {
     return {
-        "package.json": packageSource(name, ts, pnpm),
+        "package.json": packageSource(name, ts),
         [ts ? "src/server.ts" : "server.js"]: serverSource(ts),
         ...(ts ? { "tsconfig.json": TSCONFIG } : {}),
-        // pnpm refuses a git dependency of a dependency, so the project owns µWebSockets.js itself
-        ...(pnpm ? { "pnpm-workspace.yaml": /** @type {string} */ (withPnpmOverride("")) } : {}),
+        // what each of them wants beside the dependency, see `npx fulmine.js pnpm` and `npm`
+        ...(pnpm ? { "pnpm-workspace.yaml": /** @type {string} */ (withPnpmOverride("")) } : { ".npmrc": NPMRC }),
         "public/index.html": INDEX_HTML,
         Dockerfile: dockerfileSource(ts, pnpm),
         ".dockerignore": "node_modules\n.git\ndist\n",
@@ -234,6 +234,9 @@ function create(argv) {
         console.log(
             "it: the pin in package.json and the override in pnpm-workspace.yaml. See docs/deployment.md#pnpm."
         );
+    } else {
+        console.log("npm 12 refuses git dependencies by default, and µWebSockets.js is one, so this project owns it:");
+        console.log("the pin in package.json and allow-git=root in .npmrc. See docs/deployment.md#npm-12.");
     }
     console.log(
         `The Dockerfile uses node:${nodeMajor()}-trixie, since Alpine and bookworm cannot load µWebSockets.js.`

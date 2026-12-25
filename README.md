@@ -55,6 +55,10 @@ Or in a project you already have:
 npm install fulmine.js
 ```
 
+npm 12 refuses git dependencies by default (`EALLOWGIT`), and µWebSockets.js is one:
+[two commands](./docs/deployment.md#npm-12) let it through. With `npx` it is one flag,
+`npx --allow-git=all fulmine.js create my-app`.
+
 ```js
 const express = require("fulmine.js");
 const app = express();
@@ -91,6 +95,7 @@ npx fulmine.js migrate             # do it
 npx fulmine.js override            # when a framework requires express in its own code, not in yours
 npx fulmine.js angular             # angular.json's server build, one line of config
 npx fulmine.js pnpm                # the two lines a pnpm project needs before it installs this
+npx fulmine.js npm                 # the same for npm 12
 npx fulmine.js differences         # just the list of what to check by hand
 ```
 
@@ -161,7 +166,7 @@ with the reason for each: [Differences from Express](./docs/differences.md).
 - [How it's built](./docs/how-its-built.md): where the speed comes from, and the fixes made in Node.js and µWS
 - [Migrating](./docs/migrating.md): the CLI, Angular SSR, NestJS, and when Express is somebody else's dependency
 - [NestJS](./docs/nest.md): the adapter, WebSocket gateways, against the Express and Fastify adapters
-- [Deploying](./docs/deployment.md): Docker, pnpm, a private npm registry, behind a proxy
+- [Deploying](./docs/deployment.md): Docker, npm 12, pnpm, a private npm registry, behind a proxy
 - [Performance](./docs/performance.md): the numbers, the tips, `profile`, `explain` and the testing helpers
 - [Real applications](./docs/real-apps.md): LibreChat, n8n and Actual Budget on Fulmine, CPU per user
 - [Monitoring](./docs/monitoring.md): Sentry and other tracers, through the diagnostics channels

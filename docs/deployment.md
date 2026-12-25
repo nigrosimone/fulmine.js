@@ -1,10 +1,10 @@
 ---
-description: Deploy Fulmine.js with Docker, pnpm, private registries and reverse proxies. Check Node.js, platform and native binary requirements before release.
+description: Deploy Fulmine.js with Docker, npm 12, pnpm, private registries and reverse proxies. Check Node.js, platform and native binary requirements before release.
 ---
 
 # Deploying Fulmine.js
 
-Docker, pnpm, a private npm registry, and a proxy in front. Requirements first: Node 22, 24 or 26 on x64 or arm64 (x64 only on Windows), glibc 2.38 or newer. Bun and Deno run it without µWS, plain HTTP only, see [Express on Bun](./compare.md#express-on-bun). `npx fulmine.js verify` checks all of it in one run.
+Docker, npm 12, pnpm, a private npm registry, and a proxy in front. Requirements first: Node 22, 24 or 26 on x64 or arm64 (x64 only on Windows), glibc 2.38 or newer. Bun and Deno run it without µWS, plain HTTP only, see [Express on Bun](./compare.md#express-on-bun). `npx fulmine.js verify` checks all of it in one run.
 
 ## Docker
 
@@ -35,6 +35,52 @@ CMD ["node", "server.js"]
 ```
 
 A single-stage `node:26-trixie-slim` image works too if you `apt-get install -y git ca-certificates` before `npm ci`. Prebuilt binaries exist for x64 and arm64 on Linux and macOS, and x64 on Windows, so nothing is compiled at install time either way.
+
+## npm 12
+
+From npm 12 the default of `allow-git` is `none`. µWebSockets.js comes from git, so the install stops:
+
+```
+$ npm install fulmine.js
+npm error code EALLOWGIT
+npm error Fetching packages of type "git" have been disabled
+npm error Refusing to fetch "uWebSockets.js@github:uNetworking/uWebSockets.js#v20.72.0"
+```
+
+Two commands in your project let it through, and after them `npm install` and `npm ci` work without flags:
+
+```sh
+npm config set allow-git=root --location=project
+npm install fulmine.js uWebSockets.js@github:uNetworking/uWebSockets.js#v20.72.0
+```
+
+They write one line in `.npmrc` and one more dependency:
+
+```ini
+# .npmrc: root allows only the git dependencies your package.json names
+allow-git=root
+```
+
+```json
+// package.json
+"dependencies": {
+    "fulmine.js": "^5",
+    "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.72.0"
+}
+```
+
+Commit `.npmrc`, and copy it in the Dockerfile before `npm ci`: `COPY package*.json .npmrc ./`.
+
+`npx fulmine.js` stops for the same reason, so there it needs the flag: `npx --allow-git=all fulmine.js verify`.
+In the releases after 5.34.7, `npx --allow-git=all fulmine.js npm` writes the two lines for you, and a project
+made with `create` has them already.
+
+npm 10 and 11 install the same project. Only npm 11.9 to 11.12, the ones in Node 24.14, 24.15 and 26.0,
+have a bug and refuse `root` too: update npm there. The revision is now yours to move, as with pnpm
+below: `npx fulmine.js verify` says when it differs from the tested one, and `npx fulmine.js npm` writes
+the new one.
+
+`allow-git=all` in `.npmrc` works too, with nothing to pin, but then every dependency can come from git.
 
 ## pnpm
 
@@ -98,9 +144,9 @@ is a firm no for reasons of their own, so this section stays:
 
 ## Behind a private registry
 
-µWebSockets.js is not on npm, it is installed from GitHub, and npm allows that by default, so an
-ordinary `npm install fulmine.js` needs nothing from this section. It is here for the builds that
-have turned git dependencies off, or that cannot reach github.com at all:
+µWebSockets.js is not on npm, it is installed from GitHub. If npm 12 refuses it, [the two lines
+above](#npm-12) are enough. This section is for the builds that must keep git dependencies off, or
+that cannot reach github.com at all:
 
 ```
 allow-git=none   npm error code EALLOWGIT
@@ -112,7 +158,8 @@ allow-git=root   npm error code EALLOWGIT
 ```
 
 `root` is the one that surprises people: it allows a git dependency your own `package.json` asks
-for, and still refuses this one, because it is asked for by fulmine rather than by you.
+for, and still refuses this one, because it is asked for by fulmine rather than by you, until your
+`package.json` names it too.
 
 The answer is to put µWebSockets.js in your own registry and point at it from there. Three steps,
 and nothing is compiled on the way: the tarball is what uNetworking already publishes at the pinned revision,

@@ -26,7 +26,7 @@ let uWS;
 const otherRuntime = process.versions.bun ? "Bun" : process.versions.deno ? "Deno" : undefined;
 
 /**
- * A project on pnpm owns the uWebSockets.js dependency itself, see `npx fulmine.js pnpm`, so the
+ * A project on pnpm or npm 12 owns the uWebSockets.js dependency itself, see src/adopt.js, so the
  * one installed can drift from the one this package pins and was tested against. Said once, when
  * it is loaded: an app served through node's http never loads it and has nothing to hear.
  */
@@ -58,7 +58,7 @@ function warnOnDrift() {
         const tested = pinnedSource ? `source ${pinnedSource}` : pinnedVersion;
         console.warn(
             `fulmine.js: uWebSockets.js ${found} is installed, this version was tested with ${tested}.\n` +
-                "  On pnpm the pin is the project's own: `npx fulmine.js pnpm` writes the tested one."
+                "  When the project owns that pin, `npx fulmine.js pnpm` or `npx fulmine.js npm` writes the tested one."
         );
     }
 }
