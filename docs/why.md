@@ -18,7 +18,9 @@ A change that answers differently from Express is a bug here, even when the new 
 
 ## Where the speed comes from
 
-Express finds a route by walking its stack and testing each layer against the path, on every request. Fulmine hands every route it can to µWS's own router, which matches in C++, and works out at `listen()` which middlewares stand in front of each one. Arriving at a handler costs no matching at all, and the gap grows with the route table instead of shrinking: a handful of routes measures <!--speedup:plain:to-->1.1x to 2.9x<!--/speedup-->, a thousand measures <!--speedup:tables:to-->7.5x to 17.2x<!--/speedup-->, over <!--speedup:period:text-->the last 40 CI runs on 5 CPU types, 27 October 2026 to 3 November 2026<!--/speedup-->.
+Express finds a route by walking its stack and testing each layer against the path, on every request. Fulmine hands every route it can to µWS's own router, which matches in C++, and works out at `listen()` which middlewares stand in front of each one. Arriving at a handler costs no matching at all, and the gap grows with the route table instead of shrinking.
+
+On [HttpArena](https://www.http-arena.com/), that runs every framework on its own hardware, Fulmine answers <!--arena:baseline-->3.9x<!--/arena--> the requests of Express on the baseline, <!--arena:limited-conn-->6.7x<!--/arena--> on short-lived connections, <!--arena:json-comp-->8.4x<!--/arena--> on compressed JSON and <!--arena:json-tls-->3.3x<!--/arena--> on JSON over TLS (<!--arena:date-->23 December 2026<!--/arena-->).
 
 Most of the rest is work that does not happen. The body is not read unless a handler asks, the headers are not copied out of µWS unless something reads them, the request is not turned into a stream unless something streams it. A handler simple enough to be read at registration time is compiled into a static response and answered by µWS itself, without entering JavaScript.
 

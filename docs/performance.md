@@ -13,8 +13,13 @@ import ArenaChart from '../site/.vitepress/theme/ArenaChart.vue'
 
 # Performance
 
-Compare Fulmine.js with Express on the same runner. For p99 latency and memory, see the
-[HttpArena workloads](/#benchmarks). For other frameworks, jump to the [rankings](#framework-rankings).
+The numbers we quote in the README and on the home page are the ones of [HttpArena](https://www.http-arena.com/),
+which runs every framework on its own hardware. There Fulmine answers <!--arena:baseline-->3.9x<!--/arena--> the requests of Express on the
+baseline (<!--arena:date-->23 December 2026<!--/arena-->). See [every workload](/#benchmarks), with p99 latency and memory, and the
+[rankings](#framework-rankings).
+
+The CI table below is ours. We keep it to notice when a change makes something slower, and because it
+has cases that HttpArena does not have, like large route tables.
 
 ## Routing and middleware in CI
 

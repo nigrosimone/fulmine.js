@@ -1,6 +1,10 @@
 // Refreshes the HttpArena snapshot charted on the home page: npm run arena --prefix site
 // The composite is read from the board the arena renders itself, it is never recomputed here.
-import { writeFile } from "node:fs/promises";
+// The same run writes the ratios to Express quoted in the pages below, between the <!--arena:KEY-->
+// markers, and the one in package.json. KEY is a workload slug, or "date".
+import { readFile, writeFile } from "node:fs/promises";
+
+const PAGES = ["../README.md", "../docs/why.md", "../docs/performance.md"];
 
 const board = "https://http-arena.com/";
 
@@ -117,4 +121,27 @@ const snapshot = {
     rows
 };
 await writeFile(new URL(".vitepress/theme/arena.json", import.meta.url), JSON.stringify(snapshot, null, 4) + "\n");
+// a workload with two connection counts is quoted at the first one, as the chart shows it
+/** @type {Record<string, string>} */
+const quoted = {
+    date: new Date(date).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" })
+};
+for (const { slug, fulmine, rivals: others } of profiles) {
+    quoted[slug] ??= `${(fulmine.rps / others.express.rps).toFixed(1)}x`;
+}
+for (const page of PAGES) {
+    const url = new URL(page, import.meta.url);
+    const text = await readFile(url, "utf8");
+    const out = text.replace(/<!--arena:([\w-]+)-->[^<]*<!--\/arena-->/g, (marker, key) => {
+        if (!quoted[key]) throw new Error(`${page}: no HttpArena figure for ${key}`);
+        return `<!--arena:${key}-->${quoted[key]}<!--/arena-->`;
+    });
+    if (out !== text) await writeFile(url, out);
+}
+const pkgUrl = new URL("../package.json", import.meta.url);
+const pkg = await readFile(pkgUrl, "utf8");
+await writeFile(
+    pkgUrl,
+    pkg.replace(/("description": "[^"]*?)[\d.]+x Express on HttpArena/, `$1${quoted.baseline} Express on HttpArena`)
+);
 console.log(`fulmine.js #${snapshot.rank} of ${snapshot.total}, #${snapshot.jsRank} of ${snapshot.jsTotal} in JS`);

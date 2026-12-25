@@ -1,11 +1,14 @@
 import { defineConfig, type HeadConfig } from "vitepress";
 import llmstxt from "vitepress-plugin-llms";
 import { fileURLToPath } from "node:url";
-import speedups from "./theme/speedups.json";
+import arena from "./theme/arena.json";
 import realapps from "./theme/realapps.json";
 
 const repo = "https://github.com/nigrosimone/fulmine.js";
 const origin = "https://fulmine.sndesign.it";
+
+const baseline = arena.profiles.find((profile) => profile.slug === "baseline")!;
+const versusExpress = (baseline.fulmine.rps / baseline.rivals.express.rps).toFixed(1);
 
 const softwareJsonLd = {
     "@context": "https://schema.org",
@@ -26,8 +29,8 @@ const softwareJsonLd = {
 export default defineConfig({
     srcDir: "../docs",
     title: "Fulmine.js",
-    // the fastest CPU type of the last CI runs on a large route table, see speedups.mjs
-    description: `Drop-in Express 5 replacement on uWebSockets.js, up to ${speedups.headline}x faster on large route tables. Your middleware keeps working.`,
+    // the HttpArena baseline, see arena.mjs
+    description: `Drop-in Express 5 replacement on uWebSockets.js, ${versusExpress}x Express on HttpArena. Your middleware keeps working.`,
     lang: "en",
     appearance: "dark",
     cleanUrls: true,

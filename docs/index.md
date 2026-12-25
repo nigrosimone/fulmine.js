@@ -79,19 +79,26 @@ app.listen(3000);
 
 <section class="fm-section fm-wrap" aria-labelledby="performance-title">
 <div class="fm-copy">
-<p class="fm-eyebrow">Routing in CI</p>
+<p class="fm-eyebrow">Routing</p>
 <h2 id="performance-title">As your API grows</h2>
 <p>Express checks routes in order. Fulmine hands eligible paths to the native router at startup, so a request can skip a scan of the route table.</p>
 <div class="fm-links"><a href="/performance">All scenarios and methodology <span aria-hidden="true">→</span></a></div>
 </div>
-<div class="fm-routing">
-<h3>Throughput relative to Express</h3>
-<dl>
-<div><dt>Plain routing</dt><dd><!--speedup:plain:dash-->1.1-2.9<!--/speedup-->×</dd></div>
-<div><dt>1,000 routes</dt><dd><!--speedup:routing/routes-1000:dash-->7.5-13.6<!--/speedup-->×</dd></div>
-<div><dt>1,000 routes with parameters</dt><dd><!--speedup:routing/routes-1000-params:dash-->7.9-17.2<!--/speedup-->×</dd></div>
-</dl>
-<p>Range of per-CPU medians on Node 26 over <!--speedup:period:text-->the last 40 CI runs on 5 CPU types, 27 October 2026 to 3 November 2026<!--/speedup-->. Shared work like JSON parsing or compression leaves less room for gains.</p>
+<div class="fm-code-window">
+<div class="fm-code-title"><span>npx fulmine.js profile</span><span>Output</span></div>
+<div class="fm-code-body vp-doc">
+
+```text
+4 route(s), 3 answered by µWS itself
+
+GET   /health          µWS  /health
+GET   /api/users/:id   µWS  /api/users/:x
+POST  /api/users       µWS  /api/users
+GET   /^\/legacy\/.*/  router: µWS cannot match
+                       this path on its own
+```
+
+</div>
 </div>
 </section>
 

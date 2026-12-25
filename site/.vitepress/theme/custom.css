@@ -667,8 +667,7 @@
     overflow: hidden;
 }
 
-.fm-code-title,
-.fm-routing dl > div {
+.fm-code-title {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -710,23 +709,6 @@
     opacity: 1;
 }
 
-.fm-routing dl {
-    margin-block: 18px;
-    border-top: 1px solid var(--fm-line);
-}
-.fm-routing dl > div {
-    gap: 12px;
-    padding-inline: 0;
-    font: 500 16px/1.45 var(--vp-font-family-base);
-}
-.fm-routing dd {
-    font-weight: 630;
-    color: var(--fm-accent);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-
-.fm-routing p,
 .fm-arena figcaption {
     font-size: 13px;
     line-height: 1.75;

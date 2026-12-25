@@ -1,6 +1,6 @@
 <img src="./assets/logo-mark.svg" alt="" width="88" align="right">
 
-# Fulmine.js: the drop-in Express 5 replacement, up to <!--speedup:routing/routes-1000-params:best-->17<!--/speedup-->x faster on large route tables
+# Fulmine.js: the drop-in Express 5 replacement, <!--arena:baseline-->3.9x<!--/arena--> Express on HttpArena
 
 **Fulmine** (lightning in Italian ⚡) is an Express 5 compatible web framework for Node.js, built on
 [µWebSockets.js](https://github.com/uNetworking/uWebSockets.js) instead of `node:http`. Same API, same
@@ -27,9 +27,10 @@ const express = require("fulmine.js"); // instead of require("express")
 
 ## Why Fulmine
 
-- **Faster than Express, measured.** <!--speedup:plain:to-->1.1x to 2.9x<!--/speedup--> on plain routing, <!--speedup:body:to-->1.7x to 3.5x<!--/speedup--> on a request with a body,
-  <!--speedup:tables:to-->7.5x to 17.2x<!--/speedup--> on a large route table, over <!--speedup:period:text-->the last 40 CI runs on 5 CPU types, 27 October 2026 to 3 November 2026<!--/speedup-->. Routes are matched in C++ by µWS's own router,
-    and a simple enough handler is answered without running any JavaScript at all.
+- **Faster than Express, and it is not us who measure it.** [HttpArena](https://www.http-arena.com/) runs every framework
+  on its own hardware, with its own rules. There Fulmine answers <!--arena:baseline-->3.9x<!--/arena--> the requests of Express on the baseline,
+  <!--arena:limited-conn-->6.7x<!--/arena--> on short-lived connections, <!--arena:json-comp-->8.4x<!--/arena--> on compressed JSON and <!--arena:json-tls-->3.3x<!--/arena--> on JSON over TLS (<!--arena:date-->23 December 2026<!--/arena-->).
+    Routes are matched in C++ by µWS's own router, and a simple enough handler is answered without running any JavaScript at all.
 - **Zero rewrite.** `helmet`, `cors`, `passport`, `morgan`, `multer`, `express-session` and the rest of
   the Express ecosystem keep working. Not "mostly": every test runs against real Express first and the
   output must match byte for byte, and Express 5's own test suite passes whole.
@@ -37,7 +38,7 @@ const express = require("fulmine.js"); // instead of require("express")
   tsoa, MCP servers: each one is served twice in CI, on Express and on Fulmine, and compared. Angular SSR runs as well, with one line of build configuration.
 - **Ranked in public.** See [HttpArena](https://www.http-arena.com/#sort=rps:-1&q=Js),
   [web-frameworks](https://web-frameworks-benchmark.vercel.app/frameworks/javascript/) and [Sharkbench](https://sharkbench.dev/web/javascript), run on their
-  hardware with their rules. No figure is copied here, the boards are the current ones.
+  hardware with their rules. The boards have the current results.
 - **More than Express, when you want it.** Multi-core cluster on one port, native WebSockets, built-in
   compression and pre-compressed static files, Server-Timing, PROXY protocol, TLS. All optional.
 - **Typed, TypeScript first.** ESM, CommonJS, named imports and the Express types you already use.

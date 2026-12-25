@@ -1,6 +1,5 @@
 {
     "period": "the last 40 CI runs on 5 CPU types, 27 October 2026 to 3 November 2026",
-    "headline": 17,
     "cpus": {
         "AMD EPYC 7763": 18,
         "AMD EPYC 9V74": 8,

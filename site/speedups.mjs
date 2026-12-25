@@ -1,11 +1,11 @@
-// Refreshes the speedups quoted on the site and in the README: npm run speedups --prefix site
+// Refreshes the CI figures of the performance page: npm run speedups --prefix site. The other pages and
+// the headlines quote HttpArena, see arena.mjs.
 // It reads the median ratio of each scenario from the last CI benchmark runs on main (the
 // "[rounds] scenario: ..., median X" lines), the µWS pass only, and writes them between the
-// <!--speedup:KEY:STYLE--> markers of the pages below and into .vitepress/theme/speedups.json.
+// <!--speedup:KEY:STYLE--> markers of that page and into .vitepress/theme/speedups.json.
 // Needs the gh CLI, logged in. KEY is a group below or a scenario name, STYLE one of:
-//   to      "1.2x to 3.4x"     dash    "1.2-3.4", the slowest to the fastest CPU type
-//   median  "10" or "1.5", the median across CPU types, rounded from 10 up     best "14", the fastest CPU type, for the headlines
-//   cpu     "Intel Xeon Platinum 8573C", the CPU type behind best
+//   to      "1.2x to 3.4x", the slowest to the fastest CPU type
+//   median  "10" or "1.5", the median across CPU types, rounded from 10 up
 // Runs are grouped by the runner's CPU, each type counts once: the spread between CPU types is
 // most of the spread between runs, so a window that drew more of one type moved every number.
 import { execFileSync } from "node:child_process";
@@ -20,7 +20,7 @@ const GROUPS = {
     body: ["middlewares/body-json-echo", "middlewares/body-urlencoded"],
     tables: ["routing/routes-1000", "routing/routes-1000-params"]
 };
-const PAGES = ["../README.md", "../docs/index.md", "../docs/why.md", "../docs/performance.md"];
+const PAGES = ["../docs/performance.md"];
 
 const gh = (/** @type {string[]} */ args) =>
     execFileSync("gh", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -130,10 +130,7 @@ const one = (/** @type {number} */ n) => n.toFixed(1);
 /** @type {Record<string, (f: Figure) => string>} */
 const STYLES = {
     to: (f) => `${one(f.low)}x to ${one(f.best)}x`,
-    dash: (f) => `${one(f.low)}-${one(f.best)}`,
-    median: (f) => (f.median < 10 ? one(f.median) : String(Math.round(f.median))),
-    best: (f) => String(Math.round(f.best)),
-    cpu: (f) => f.cpu
+    median: (f) => (f.median < 10 ? one(f.median) : String(Math.round(f.median)))
 };
 
 for (const page of PAGES) {
@@ -151,15 +148,10 @@ for (const page of PAGES) {
     }
 }
 
-// the headline is the 1,000 parameterized routes, as on the home page, and package.json says it too
-const headline = Math.round(figures["routing/routes-1000-params"].best);
 await writeFile(
     new URL(".vitepress/theme/speedups.json", import.meta.url),
-    JSON.stringify({ period, headline, cpus: runsPerCpu, figures }, null, 4) + "\n"
+    JSON.stringify({ period, cpus: runsPerCpu, figures }, null, 4) + "\n"
 );
-const pkgUrl = new URL("../package.json", import.meta.url);
-const pkg = await readFile(pkgUrl, "utf8");
-await writeFile(pkgUrl, pkg.replace(/("description": "[^"]*up to )\d+x/, `$1${headline}x`));
 for (const name of [...Object.keys(GROUPS), ...Object.keys(medians).sort()]) {
     const f = figures[name];
     console.log(`${name.padEnd(40)} ${one(f.low)}x to ${one(f.best)}x, median ${one(f.median)}x, best on ${f.cpu}`);
