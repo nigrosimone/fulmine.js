@@ -15,7 +15,6 @@ import arena from '../site/.vitepress/theme/arena.json'
 import RealAppsChart from '../site/.vitepress/theme/RealAppsChart.vue'
 import realapps from '../site/.vitepress/theme/realapps.json'
 
-const baseline = arena.profiles.find((profile) => profile.slug === 'baseline')
 const bestCut = Math.max(...realapps.projects.map((p) => Math.round((1 - p.day['fulmine + patch'].cpuMs / p.day.express.cpuMs) * 100)))
 </script>
 -->
@@ -25,7 +24,7 @@ const bestCut = Math.max(...realapps.projects.map((p) => Math.round((1 - p.day['
 <div class="fm-wrap">
 <SpeedField />
 <div class="fm-hero-copy">
-<a class="fm-baseline" href="#benchmarks"><span>{{ (baseline.fulmine.rps / baseline.rivals.express.rps).toFixed(2) }}×</span> Express throughput · HttpArena baseline <span aria-hidden="true">↓</span></a>
+<a class="fm-best" href="#benchmarks"><span>Up to {{ arena.best }}×</span> Express throughput · HttpArena <span aria-hidden="true">↓</span></a>
 <h1 id="hero-title">Same Express.<br><span>Faster engine.</span></h1>
 <p class="fm-intro">Fulmine.js is a drop-in Express&nbsp;5 replacement for Node.js, built on uWebSockets.js. Change one import and keep your routes and middleware.</p>
 <div class="fm-actions">

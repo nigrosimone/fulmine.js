@@ -1,7 +1,7 @@
 // Refreshes the HttpArena snapshot charted on the home page: npm run arena --prefix site
 // The composite is read from the board the arena renders itself, it is never recomputed here.
 // The same run writes the ratios to Express quoted in the pages below, between the <!--arena:KEY-->
-// markers, and the one in package.json. KEY is a workload slug, or "date".
+// markers, and the one in package.json. KEY is a workload slug, "best" or "date".
 import { readFile, writeFile } from "node:fs/promises";
 
 const PAGES = ["../README.md", "../docs/why.md", "../docs/performance.md"];
@@ -77,14 +77,15 @@ function convert(value, scales) {
 }
 
 // Compare uncapped HTTP/1.1 workloads at matching concurrency, including both compressed JSON runs.
+// The home page shows them in this order, the widest gap to Express first.
 const workloads = [
-    ["baseline", "Baseline", 4096],
-    ["limited-conn", "Short-lived", 4096],
-    ["async", "Async delay", 32000],
+    ["static-tls", "Static files over TLS", 1024],
     ["json-comp", "Compressed JSON", 4096],
     ["json-comp", "Compressed JSON", 16384],
-    ["json-tls", "JSON over TLS", 4096],
-    ["static-tls", "Static files over TLS", 1024]
+    ["limited-conn", "Short-lived", 4096],
+    ["async", "Async delay", 32000],
+    ["baseline", "Baseline", 4096],
+    ["json-tls", "JSON over TLS", 4096]
 ];
 // Most frameworks subscribe to fewer profiles than Express: a workload one does not run is null for it.
 const profiles = workloads.map(([slug, label, connections]) => {
@@ -108,6 +109,11 @@ const profiles = workloads.map(([slug, label, connections]) => {
     };
 });
 
+// the highest ratio to Express, rounded down: it is the one the titles quote, as "up to"
+const bestRatio = Math.floor(
+    Math.max(...profiles.map(({ fulmine, rivals: { express } }) => fulmine.rps / express.rps))
+);
+
 const snapshot = {
     date,
     round: data.rounds.name,
@@ -116,6 +122,7 @@ const snapshot = {
     rank: us.rank,
     jsRank: js.indexOf(us) + 1,
     jsTotal: js.length,
+    best: bestRatio,
     rivals: rivals.map(({ entry: _entry, ...rival }) => rival),
     profiles,
     rows
@@ -124,6 +131,7 @@ await writeFile(new URL(".vitepress/theme/arena.json", import.meta.url), JSON.st
 // a workload with two connection counts is quoted at the first one, as the chart shows it
 /** @type {Record<string, string>} */
 const quoted = {
+    best: `${bestRatio}x`,
     date: new Date(date).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" })
 };
 for (const { slug, fulmine, rivals: others } of profiles) {
@@ -142,6 +150,6 @@ const pkgUrl = new URL("../package.json", import.meta.url);
 const pkg = await readFile(pkgUrl, "utf8");
 await writeFile(
     pkgUrl,
-    pkg.replace(/("description": "[^"]*?)[\d.]+x Express on HttpArena/, `$1${quoted.baseline} Express on HttpArena`)
+    pkg.replace(/("description": "[^"]*?)[\d.]+x Express on HttpArena/, `$1${quoted.best} Express on HttpArena`)
 );
 console.log(`fulmine.js #${snapshot.rank} of ${snapshot.total}, #${snapshot.jsRank} of ${snapshot.jsTotal} in JS`);

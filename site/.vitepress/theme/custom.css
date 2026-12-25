@@ -193,7 +193,7 @@
     width: fit-content;
 }
 
-.fm-baseline {
+.fm-best {
     display: inline-flex;
     align-items: center;
     gap: 10px;
@@ -206,7 +206,7 @@
     font-weight: 500;
 }
 
-.fm-baseline span:first-child {
+.fm-best span:first-child {
     padding: 1px 9px;
     border-radius: 20px;
     background: var(--vp-c-brand-soft);
@@ -214,7 +214,7 @@
     font: 600 12px/1.7 var(--vp-font-family-mono);
 }
 
-.fm-baseline:hover,
+.fm-best:hover,
 .fm-install button:hover {
     color: var(--fm-ink);
     border-color: var(--fm-accent);
@@ -995,7 +995,7 @@
     .fm-wrap {
         width: calc(100% - 32px);
     }
-    .fm-baseline {
+    .fm-best {
         gap: 6px;
         font-size: clamp(11px, 3.1vw, 13px);
         padding-right: 8px;

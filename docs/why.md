@@ -20,7 +20,7 @@ A change that answers differently from Express is a bug here, even when the new 
 
 Express finds a route by walking its stack and testing each layer against the path, on every request. Fulmine hands every route it can to µWS's own router, which matches in C++, and works out at `listen()` which middlewares stand in front of each one. Arriving at a handler costs no matching at all, and the gap grows with the route table instead of shrinking.
 
-On [HttpArena](https://www.http-arena.com/), that runs every framework on its own hardware, Fulmine answers <!--arena:baseline-->3.9x<!--/arena--> the requests of Express on the baseline, <!--arena:limited-conn-->6.7x<!--/arena--> on short-lived connections, <!--arena:json-comp-->8.4x<!--/arena--> on compressed JSON and <!--arena:json-tls-->3.3x<!--/arena--> on JSON over TLS (<!--arena:date-->23 December 2026<!--/arena-->).
+On [HttpArena](https://www.http-arena.com/), that runs every framework on its own hardware, Fulmine answers <!--arena:static-tls-->33.4x<!--/arena--> the requests of Express on pre-compressed static files, <!--arena:json-comp-->8.4x<!--/arena--> on compressed JSON and <!--arena:limited-conn-->6.7x<!--/arena--> on short-lived connections.
 
 Most of the rest is work that does not happen. The body is not read unless a handler asks, the headers are not copied out of µWS unless something reads them, the request is not turned into a stream unless something streams it. A handler simple enough to be read at registration time is compiled into a static response and answered by µWS itself, without entering JavaScript.
 

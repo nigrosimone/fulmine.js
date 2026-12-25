@@ -1,6 +1,6 @@
 <img src="./assets/logo-mark.svg" alt="" width="88" align="right">
 
-# Fulmine.js: the drop-in Express 5 replacement, <!--arena:baseline-->3.9x<!--/arena--> Express on HttpArena
+# Fulmine.js: the drop-in Express 5 replacement, up to <!--arena:best-->33x<!--/arena--> Express on HttpArena
 
 **Fulmine** (lightning in Italian ⚡) is an Express 5 compatible web framework for Node.js, built on
 [µWebSockets.js](https://github.com/uNetworking/uWebSockets.js) instead of `node:http`. Same API, same
@@ -28,9 +28,9 @@ const express = require("fulmine.js"); // instead of require("express")
 ## Why Fulmine
 
 - **Faster than Express, and it is not us who measure it.** [HttpArena](https://www.http-arena.com/) runs every framework
-  on its own hardware, with its own rules. There Fulmine answers <!--arena:baseline-->3.9x<!--/arena--> the requests of Express on the baseline,
-  <!--arena:limited-conn-->6.7x<!--/arena--> on short-lived connections, <!--arena:json-comp-->8.4x<!--/arena--> on compressed JSON and <!--arena:json-tls-->3.3x<!--/arena--> on JSON over TLS (<!--arena:date-->23 December 2026<!--/arena-->).
-    Routes are matched in C++ by µWS's own router, and a simple enough handler is answered without running any JavaScript at all.
+  on its own hardware, with its own rules. There Fulmine answers <!--arena:static-tls-->33.4x<!--/arena--> the requests of Express
+  on pre-compressed static files, <!--arena:json-comp-->8.4x<!--/arena--> on compressed JSON and <!--arena:limited-conn-->6.7x<!--/arena--> on short-lived connections.
+  Routes are matched in C++ by µWS's own router, and a simple enough handler is answered without running any JavaScript at all.
 - **Zero rewrite.** `helmet`, `cors`, `passport`, `morgan`, `multer`, `express-session` and the rest of
   the Express ecosystem keep working. Not "mostly": every test runs against real Express first and the
   output must match byte for byte, and Express 5's own test suite passes whole.

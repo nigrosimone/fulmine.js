@@ -6,6 +6,7 @@
     "rank": 7,
     "jsRank": 2,
     "jsTotal": 8,
+    "best": 33,
     "rivals": [
         {
             "slug": "node-h3",
@@ -45,139 +46,25 @@
     ],
     "profiles": [
         {
-            "slug": "baseline",
-            "label": "Baseline",
-            "connections": 4096,
+            "slug": "static-tls",
+            "label": "Static files over TLS",
+            "connections": 1024,
             "fulmine": {
-                "rps": 2065842,
-                "p99": 3.04,
-                "memory": 2.1
+                "rps": 757478,
+                "p99": 3.24,
+                "memory": 3.3
             },
             "rivals": {
-                "node-h3": {
-                    "rps": 756808,
-                    "p99": 7.31,
-                    "memory": 2.5
-                },
-                "fastify": {
-                    "rps": 737611,
-                    "p99": 6.32,
-                    "memory": 3
-                },
-                "hapi-tuned": {
-                    "rps": 501354,
-                    "p99": 12.4,
-                    "memory": 7
-                },
-                "koa": {
-                    "rps": 599362,
-                    "p99": 7.56,
-                    "memory": 2.8
-                },
+                "node-h3": null,
+                "fastify": null,
+                "hapi-tuned": null,
+                "koa": null,
                 "express": {
-                    "rps": 525879,
-                    "p99": 20.3,
-                    "memory": 7.8
+                    "rps": 22685,
+                    "p99": 283.27,
+                    "memory": 6.1
                 },
-                "hono-node": {
-                    "rps": 428313,
-                    "p99": 25.9,
-                    "memory": 10.5
-                },
-                "nestjs": {
-                    "rps": 422614,
-                    "p99": 27.4,
-                    "memory": 9.3
-                }
-            }
-        },
-        {
-            "slug": "limited-conn",
-            "label": "Short-lived",
-            "connections": 4096,
-            "fulmine": {
-                "rps": 1826292,
-                "p99": 8.72,
-                "memory": 2.1
-            },
-            "rivals": {
-                "node-h3": {
-                    "rps": 668595,
-                    "p99": 96.9,
-                    "memory": 5.8
-                },
-                "fastify": {
-                    "rps": 291264,
-                    "p99": 18.8,
-                    "memory": 5.7
-                },
-                "hapi-tuned": {
-                    "rps": 459667,
-                    "p99": 141.7,
-                    "memory": 7.5
-                },
-                "koa": {
-                    "rps": 289275,
-                    "p99": 18.5,
-                    "memory": 4.5
-                },
-                "express": {
-                    "rps": 273772,
-                    "p99": 20,
-                    "memory": 7.1
-                },
-                "hono-node": {
-                    "rps": 255249,
-                    "p99": 21.4,
-                    "memory": 9.8
-                },
-                "nestjs": {
-                    "rps": 268689,
-                    "p99": 21.5,
-                    "memory": 9.3
-                }
-            }
-        },
-        {
-            "slug": "async",
-            "label": "Async delay",
-            "connections": 32000,
-            "fulmine": {
-                "rps": 2370097,
-                "p99": 15.2,
-                "memory": 5.2
-            },
-            "rivals": {
-                "node-h3": {
-                    "rps": 922461,
-                    "p99": 47.8,
-                    "memory": 6.3
-                },
-                "fastify": {
-                    "rps": 862256,
-                    "p99": 35.2,
-                    "memory": 6.5
-                },
-                "hapi-tuned": {
-                    "rps": 673156,
-                    "p99": 65,
-                    "memory": 7.1
-                },
-                "koa": {
-                    "rps": 611659,
-                    "p99": 49.4,
-                    "memory": 6.5
-                },
-                "express": {
-                    "rps": 487281,
-                    "p99": 76.6,
-                    "memory": 7.8
-                },
-                "hono-node": {
-                    "rps": 794190,
-                    "p99": 37.6,
-                    "memory": 6.8
-                },
+                "hono-node": null,
                 "nestjs": null
             }
         },
@@ -276,6 +163,143 @@
             }
         },
         {
+            "slug": "limited-conn",
+            "label": "Short-lived",
+            "connections": 4096,
+            "fulmine": {
+                "rps": 1826292,
+                "p99": 8.72,
+                "memory": 2.1
+            },
+            "rivals": {
+                "node-h3": {
+                    "rps": 668595,
+                    "p99": 96.9,
+                    "memory": 5.8
+                },
+                "fastify": {
+                    "rps": 291264,
+                    "p99": 18.8,
+                    "memory": 5.7
+                },
+                "hapi-tuned": {
+                    "rps": 459667,
+                    "p99": 141.7,
+                    "memory": 7.5
+                },
+                "koa": {
+                    "rps": 289275,
+                    "p99": 18.5,
+                    "memory": 4.5
+                },
+                "express": {
+                    "rps": 273772,
+                    "p99": 20,
+                    "memory": 7.1
+                },
+                "hono-node": {
+                    "rps": 255249,
+                    "p99": 21.4,
+                    "memory": 9.8
+                },
+                "nestjs": {
+                    "rps": 268689,
+                    "p99": 21.5,
+                    "memory": 9.3
+                }
+            }
+        },
+        {
+            "slug": "async",
+            "label": "Async delay",
+            "connections": 32000,
+            "fulmine": {
+                "rps": 2370097,
+                "p99": 15.2,
+                "memory": 5.2
+            },
+            "rivals": {
+                "node-h3": {
+                    "rps": 922461,
+                    "p99": 47.8,
+                    "memory": 6.3
+                },
+                "fastify": {
+                    "rps": 862256,
+                    "p99": 35.2,
+                    "memory": 6.5
+                },
+                "hapi-tuned": {
+                    "rps": 673156,
+                    "p99": 65,
+                    "memory": 7.1
+                },
+                "koa": {
+                    "rps": 611659,
+                    "p99": 49.4,
+                    "memory": 6.5
+                },
+                "express": {
+                    "rps": 487281,
+                    "p99": 76.6,
+                    "memory": 7.8
+                },
+                "hono-node": {
+                    "rps": 794190,
+                    "p99": 37.6,
+                    "memory": 6.8
+                },
+                "nestjs": null
+            }
+        },
+        {
+            "slug": "baseline",
+            "label": "Baseline",
+            "connections": 4096,
+            "fulmine": {
+                "rps": 2065842,
+                "p99": 3.04,
+                "memory": 2.1
+            },
+            "rivals": {
+                "node-h3": {
+                    "rps": 756808,
+                    "p99": 7.31,
+                    "memory": 2.5
+                },
+                "fastify": {
+                    "rps": 737611,
+                    "p99": 6.32,
+                    "memory": 3
+                },
+                "hapi-tuned": {
+                    "rps": 501354,
+                    "p99": 12.4,
+                    "memory": 7
+                },
+                "koa": {
+                    "rps": 599362,
+                    "p99": 7.56,
+                    "memory": 2.8
+                },
+                "express": {
+                    "rps": 525879,
+                    "p99": 20.3,
+                    "memory": 7.8
+                },
+                "hono-node": {
+                    "rps": 428313,
+                    "p99": 25.9,
+                    "memory": 10.5
+                },
+                "nestjs": {
+                    "rps": 422614,
+                    "p99": 27.4,
+                    "memory": 9.3
+                }
+            }
+        },
+        {
             "slug": "json-tls",
             "label": "JSON over TLS",
             "connections": 4096,
@@ -320,29 +344,6 @@
                     "p99": 31.98,
                     "memory": 10.5
                 }
-            }
-        },
-        {
-            "slug": "static-tls",
-            "label": "Static files over TLS",
-            "connections": 1024,
-            "fulmine": {
-                "rps": 757478,
-                "p99": 3.24,
-                "memory": 3.3
-            },
-            "rivals": {
-                "node-h3": null,
-                "fastify": null,
-                "hapi-tuned": null,
-                "koa": null,
-                "express": {
-                    "rps": 22685,
-                    "p99": 283.27,
-                    "memory": 6.1
-                },
-                "hono-node": null,
-                "nestjs": null
             }
         }
     ],
