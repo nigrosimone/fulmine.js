@@ -17,7 +17,7 @@ limitations under the License.
 // The commands that edit a config file, the cases `migrate` cannot reach by rewriting a specifier:
 //   override   a framework requires express in its own code, so the package manager answers it
 //   angular    the esbuild server bundle cannot inline uWS's binary, two externalDependencies
-//   pnpm       pnpm >= 10.26 refuses a git dependency of a dependency, the project takes it on itself
+//   pnpm       pnpm 11 refuses a git dependency of a dependency, the project takes it on itself
 //   npm        npm 12 refuses every git dependency by default, the same and allow-git=root
 
 "use strict";
@@ -210,10 +210,9 @@ function override(argv) {
         places.push({ where: "pnpm-workspace.yaml overrides", says: pnpmOverride(workspace, REPLACES) });
     }
     if (inPackage) {
-        const says = readPath(pkg, [...packageKeys, REPLACES]);
         places.push({
             where: packageKeys.join("."),
-            says: says ?? (manager === "pnpm" ? readPath(pkg, ["resolutions", REPLACES]) : undefined)
+            says: manager === "pnpm" ? pnpmPackageOverride(pkg, REPLACES) : readPath(pkg, [...packageKeys, REPLACES])
         });
     }
     if (places.every(({ says }) => says === wanted)) {
@@ -269,9 +268,7 @@ function override(argv) {
     }
     console.log(`It took when \`${check}\` names ${SELF}.\n`);
     if (manager === "pnpm") {
-        console.log(
-            `pnpm 10.26 and newer also refuse the git dependency this package has: run \`npx ${SELF} pnpm\` too.\n`
-        );
+        console.log(`pnpm 11 refuses the git dependency this package has: run \`npx ${SELF} pnpm\` too.\n`);
     }
     if (manager === "npm") {
         console.log(`npm 12 refuses the git dependency this package has: run \`npx ${SELF} npm\` too.\n`);
@@ -395,6 +392,17 @@ function hidesWorkspaceOverrides(pkg) {
     return [readPath(pkg, PNPM_KEYS), pkg.resolutions].some(
         (one) => one !== null && typeof one === "object" && Object.keys(one).length > 0
     );
+}
+
+/**
+ * One override pnpm 10 finds in package.json, where it puts its own and yarn's together.
+ *
+ * @param {any} pkg the parsed package.json
+ * @param {string} name the key, `express` or `fulmine.js>uWebSockets.js`
+ * @returns {string|undefined}
+ */
+function pnpmPackageOverride(pkg, name) {
+    return readPath(pkg, [...PNPM_KEYS, name]) ?? readPath(pkg, ["resolutions", name]);
 }
 
 /**
@@ -607,6 +615,8 @@ module.exports = {
     indentOf,
     withPnpmOverride,
     pnpmOverride,
+    pnpmPackageOverride,
+    hidesWorkspaceOverrides,
     UWS_SPEC,
     UWS_OVERRIDE,
     NPMRC

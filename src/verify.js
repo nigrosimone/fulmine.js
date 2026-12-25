@@ -23,7 +23,15 @@ limitations under the License.
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { detectManager, npmGitPolicy, UWS_SPEC, UWS_OVERRIDE } = require("./adopt.js");
+const {
+    detectManager,
+    npmGitPolicy,
+    pnpmOverride,
+    pnpmPackageOverride,
+    hidesWorkspaceOverrides,
+    UWS_SPEC,
+    UWS_OVERRIDE
+} = require("./adopt.js");
 
 // The oldest glibc the pinned uWS binaries are built against. A runtime older than this loads the
 // file and then fails on a symbol, which is a worse error than not finding it at all.
@@ -286,8 +294,18 @@ function checkDependencies(dir) {
     return results;
 }
 
-// pnpm refuses a git dependency of a dependency since this version, and µWebSockets.js is one
-const PNPM_BLOCKS_GIT_SUBDEPS = [10, 26];
+/**
+ * @param {string} name `npm` or `pnpm`
+ * @param {any} pkg the parsed package.json
+ * @returns {{major: number, minor: number}|undefined} the project's own word first, then the manager
+ *   that started this
+ */
+function managerVersion(name, pkg) {
+    const version =
+        new RegExp(`^${name}@(\\d+)\\.(\\d+)`).exec(pkg.packageManager ?? "") ??
+        new RegExp(`^${name}/(\\d+)\\.(\\d+)`).exec(process.env.npm_config_user_agent ?? "");
+    return version ? { major: Number(version[1]), minor: Number(version[2]) } : undefined;
+}
 
 /**
  * @param {string} file
@@ -317,12 +335,7 @@ function checkNpm(dir, pkg) {
 
     const userConfig = process.env.npm_config_userconfig || path.join(os.homedir(), ".npmrc");
     const policy = npmGitPolicy(readText(path.join(dir, ".npmrc"))) ?? npmGitPolicy(readText(userConfig));
-    // the project's own word first, then the npm that started this
-    const version =
-        /^npm@(\d+)\.(\d+)/.exec(pkg.packageManager ?? "") ??
-        /^npm\/(\d+)\.(\d+)/.exec(process.env.npm_config_user_agent ?? "");
-    const major = version ? Number(version[1]) : undefined;
-    const minor = version ? Number(version[2]) : 0;
+    const { major, minor } = managerVersion("npm", pkg) ?? { major: undefined, minor: 0 };
     const own = pkg.dependencies?.["uWebSockets.js"];
     const fix =
         "`npx --allow-git=all fulmine.js npm` writes the two lines that let it through, see docs/deployment.md.";
@@ -372,9 +385,9 @@ function checkNpm(dir, pkg) {
 }
 
 /**
- * Whether pnpm will install this at all: 10.26 and later refuse a git dependency of a dependency
- * unless the project has the two lines `npx fulmine.js pnpm` writes, read from pnpm-workspace.yaml
- * as pnpm 11 reads them.
+ * Whether pnpm will install this at all: with `blockExoticSubdeps`, a setting of 10.26 that 11 has on
+ * by default, it refuses a git dependency of a dependency unless the project has the two lines
+ * `npx fulmine.js pnpm` writes.
  *
  * @param {string} dir
  * @param {any} pkg the parsed package.json
@@ -385,24 +398,25 @@ function checkPackageManager(dir, pkg) {
     if (manager === "npm") return checkNpm(dir, pkg);
     if (manager !== "pnpm") return undefined;
 
-    const declared = /^pnpm@(\d+)\.(\d+)/.exec(pkg.packageManager ?? "");
-    if (declared) {
-        const [major, minor] = [Number(declared[1]), Number(declared[2])];
-        const [blockMajor, blockMinor] = PNPM_BLOCKS_GIT_SUBDEPS;
-        if (major < blockMajor || (major === blockMajor && minor < blockMinor)) {
-            return result("ok", `pnpm ${declared[1]}.${declared[2]} installs a git dependency of a dependency`);
-        }
-    }
-
     // no workspace file reads as "", every setting at its default
     const workspace = readText(path.join(dir, "pnpm-workspace.yaml"));
+    const version = managerVersion("pnpm", pkg);
+    // a version nobody says is taken as 11, the one that refuses
+    const { major, minor } = version ?? { major: 11, minor: 0 };
+    const inPackage = major < 10 || (major === 10 && hidesWorkspaceOverrides(pkg));
+    /** @param {string} name */
+    const read = (name) => (inPackage ? pnpmPackageOverride(pkg, name) : pnpmOverride(workspace, name));
 
-    // the recipe: the project owns the git dependency, and the copy this package asks for is dropped.
-    // Only the dots need escaping today, every metacharacter is, so the name stays a literal
-    const literal = UWS_OVERRIDE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const dropped = new RegExp(`^\\s*["']?${literal}["']?:\\s*["']?-["']?\\s*$`, "m").test(workspace);
+    // the recipe: the project owns the git dependency, and the copy this package asks for is dropped
     const own = pkg.dependencies?.["uWebSockets.js"];
-    if (dropped && typeof own === "string") {
+    if (read(UWS_OVERRIDE) === "-") {
+        if (typeof own !== "string") {
+            return result(
+                "no",
+                `${inPackage ? "package.json" : "pnpm-workspace.yaml"} drops µWebSockets.js from this package, and the project does not declare it`,
+                `nothing would install it. \`npx fulmine.js pnpm\` adds "uWebSockets.js": "${UWS_SPEC}" to dependencies.`
+            );
+        }
         if (own === UWS_SPEC) {
             return result(
                 "ok",
@@ -415,28 +429,65 @@ function checkPackageManager(dir, pkg) {
             `this package pins ${UWS_SPEC} and was tested against it. \`npx fulmine.js pnpm\` writes the pin.`
         );
     }
-    if (dropped) {
-        return result(
-            "no",
-            "pnpm-workspace.yaml drops µWebSockets.js from this package, and the project does not declare it",
-            `nothing would install it. \`npx fulmine.js pnpm\` adds "uWebSockets.js": "${UWS_SPEC}" to dependencies.`
-        );
+
+    const registry = read("uWebSockets.js");
+    if (registry !== undefined && /^[~^]?\d/.test(registry)) {
+        return result("ok", `pnpm, with µWebSockets.js overridden to ${registry} from a registry`);
     }
 
-    if (/^\s*blockExoticSubdeps:\s*false\s*$/m.test(workspace)) {
+    const setting = /^\s*blockExoticSubdeps:\s*(true|false)\b/m.exec(workspace)?.[1];
+    if (setting === "false") {
         return result("ok", "pnpm, with blockExoticSubdeps off in pnpm-workspace.yaml");
     }
-    const registry = /^\s*["']?uWebSockets\.js["']?:\s*["']?([~^]?\d[^"'\s]*)/m.exec(workspace);
-    if (registry) {
-        return result("ok", `pnpm, with µWebSockets.js overridden to ${registry[1]} from a registry`);
+    // pnpm 10 reads .npmrc too, 11 does not
+    const on =
+        setting === "true" || /^\s*block-exotic-subdeps\s*=\s*true\s*$/m.test(readText(path.join(dir, ".npmrc")));
+    if (major < 10 || (major === 10 && (minor < 26 || !on))) {
+        return result("ok", `pnpm ${major}.${minor} installs a git dependency of a dependency`);
     }
 
+    const fix =
+        "        pnpm add fulmine.js fails with ERR_PNPM_EXOTIC_SUBDEP. `npx fulmine.js pnpm` writes the two\n" +
+        "        lines that let it through, see docs/deployment.md.";
+    if (version === undefined && !on) {
+        return result(
+            "note",
+            "pnpm 11 will refuse to install this, pnpm 10 does not",
+            `pnpm 11 blocks a git dependency of a dependency, and µWebSockets.js is one:\n${fix}`
+        );
+    }
     return result(
         "no",
         `pnpm (${why}) will refuse to install this`,
-        "pnpm 10.26 and later block a git dependency of a dependency, and µWebSockets.js is one:\n" +
-            "        pnpm add fulmine.js fails with ERR_PNPM_EXOTIC_SUBDEP. `npx fulmine.js pnpm` writes the two\n" +
-            "        lines that let it through, see docs/deployment.md."
+        `blockExoticSubdeps, on by default from pnpm 11, blocks a git dependency of a dependency:\n${fix}`
+    );
+}
+
+/**
+ * The overrides of pnpm-workspace.yaml this package needs and pnpm 10 does not see, since it reads
+ * only the ones of package.json once there are any. With `express` there, it is Express that runs.
+ *
+ * @param {string} dir
+ * @param {any} pkg the parsed package.json
+ * @returns {ReturnType<typeof result>|undefined}
+ */
+function checkHiddenOverrides(dir, pkg) {
+    if (detectManager(dir, pkg).manager !== "pnpm" || !hidesWorkspaceOverrides(pkg)) return undefined;
+    if ((managerVersion("pnpm", pkg)?.major ?? 10) !== 10) return undefined;
+
+    const workspace = readText(path.join(dir, "pnpm-workspace.yaml"));
+    const hidden = ["express", "uWebSockets.js", UWS_OVERRIDE].filter((name) => {
+        const value = pnpmOverride(workspace, name);
+        // an express of somebody else is not this package's business
+        if (value === undefined || (name === "express" && !value.startsWith("npm:fulmine.js"))) return false;
+        return pnpmPackageOverride(pkg, name) !== value;
+    });
+    if (!hidden.length) return undefined;
+    return result(
+        "note",
+        `pnpm 10 does not read this override of pnpm-workspace.yaml: ${hidden.join(", ")}`,
+        "package.json has overrides of its own, and pnpm 10 then reads only those. It goes in both files:\n" +
+            "        `npx fulmine.js override` does it for express, `npx fulmine.js pnpm` for µWebSockets.js."
     );
 }
 
@@ -456,9 +507,11 @@ function verify(argv) {
         results.push(libc);
     }
     results.push(checkBinary(), ...checkDockerfiles(dir), ...checkDependencies(dir));
-    const manager = checkPackageManager(dir, readPackage(dir) ?? {});
-    if (manager) {
-        results.push(manager);
+    const pkg = readPackage(dir) ?? {};
+    for (const check of [checkPackageManager(dir, pkg), checkHiddenOverrides(dir, pkg)]) {
+        if (check) {
+            results.push(check);
+        }
     }
 
     console.log(`\nWhether this machine and this project can run fulmine.js\n`);
@@ -488,5 +541,6 @@ module.exports = {
     checkBinary,
     checkDockerfiles,
     checkDependencies,
-    checkPackageManager
+    checkPackageManager,
+    checkHiddenOverrides
 };

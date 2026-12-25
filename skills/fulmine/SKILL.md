@@ -48,7 +48,7 @@ files are not Express here.
   `node:26-slim`).
 - If git rewrites GitHub to ssh in CI, the install fails with a permission error that does not name
   µWS. Fix: `git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"`.
-- **pnpm 10.26+** refuses it with `ERR_PNPM_EXOTIC_SUBDEP`. Run `npx fulmine.js pnpm`, then
+- **pnpm 11** refuses it with `ERR_PNPM_EXOTIC_SUBDEP`. Run `npx fulmine.js pnpm`, then
   `pnpm install`.
 - **npm 12** refuses it with `EALLOWGIT`, its default is `allow-git=none`. The project needs
   `allow-git=root` in `.npmrc` and µWS in its own `dependencies`, at the spec fulmine pins. After 5.34.7

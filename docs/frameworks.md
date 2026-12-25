@@ -26,7 +26,7 @@ npx fulmine.js override
 ```
 
 It writes the override for npm, pnpm, yarn or bun, and prints the command that reinstalls. The starter
-uses pnpm: from pnpm 10.26 run [`npx fulmine.js pnpm`](./deployment.md#pnpm) too.
+uses pnpm 10: if you move it to pnpm 11 run [`npx fulmine.js pnpm`](./deployment.md#pnpm) too.
 
 The answers were the same on Express and on Fulmine for the store and the admin API, a cart up to the
 order, login and sessions, uploads and static files, compression, server-sent events and the admin

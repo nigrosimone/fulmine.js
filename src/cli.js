@@ -843,8 +843,8 @@ function main(argv) {
                                when a framework requires ${FROM} in its own code and not in yours
   npx ${TO} angular [dir]      declare this package external in angular.json's server build, which
                                esbuild otherwise tries to inline a native binary into
-  npx ${TO} pnpm [dir]         make a pnpm project install this: pnpm 10.26 and later refuse a git
-                               dependency of a dependency, and µWebSockets.js is one
+  npx ${TO} pnpm [dir]         make a pnpm project install this: pnpm 11 refuses a git dependency
+                               of a dependency, and µWebSockets.js is one
   npx ${TO} npm [dir]          the same for npm 12, which refuses git dependencies by default
   npx ${TO} profile [entry]    load an application without listening and print what compiling
                                its routes decided, route by route

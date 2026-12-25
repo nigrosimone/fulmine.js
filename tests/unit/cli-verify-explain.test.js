@@ -149,13 +149,71 @@ test("the usage text lists every command", () => {
     }
 });
 
-test("verify fails on a pnpm project, since pnpm 10.26 refuses a git dependency of a dependency", () => {
-    const dir = fixture({ "package.json": "{}", "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" });
-    const { code, out } = run(["verify", dir]);
-    assert.strictEqual(code, 1, "an install that fails stops everything after it");
-    assert.match(out, /NO {4}pnpm \(pnpm-lock\.yaml is here\) will refuse to install this/);
-    assert.match(out, /ERR_PNPM_EXOTIC_SUBDEP/);
-    assert.match(out, /npx fulmine.js pnpm/);
+// what pnpm 10.25, 10.34 and 11.29 do was measured, on these same files
+test("verify fails under pnpm 11, whose default refuses a git dependency of a dependency, not under pnpm 10", () => {
+    const on = (packageManager, files = {}) =>
+        run(["verify", fixture({ "package.json": JSON.stringify({ packageManager }), ...files })]);
+    const refused = on("pnpm@11.29.1");
+    assert.strictEqual(refused.code, 1, "an install that fails stops everything after it");
+    assert.match(refused.out, /NO {4}pnpm \(the packageManager field says pnpm\) will refuse to install this/);
+    assert.match(refused.out, /ERR_PNPM_EXOTIC_SUBDEP/);
+    assert.match(refused.out, /npx fulmine.js pnpm/);
+
+    const ten = on("pnpm@10.34.10");
+    assert.strictEqual(ten.code, 0);
+    assert.match(ten.out, /ok {4}pnpm 10\.34 installs a git dependency of a dependency/);
+
+    const setting = { "pnpm-workspace.yaml": "blockExoticSubdeps: true\n" };
+    assert.strictEqual(on("pnpm@10.34.10", setting).code, 1, "10.26 and later refuse it when the project asks to");
+    assert.strictEqual(on("pnpm@10.34.10", { ".npmrc": "block-exotic-subdeps=true\n" }).code, 1);
+    assert.strictEqual(on("pnpm@10.25.0", setting).code, 0, "10.25 does not know the setting");
+
+    const unsaid = run(["verify", fixture({ "package.json": "{}", "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" })]);
+    assert.strictEqual(unsaid.code, 0, "which pnpm it is, nobody says");
+    assert.match(unsaid.out, /note {2}pnpm 11 will refuse to install this, pnpm 10 does not/);
+});
+
+test("verify reads the overrides where that pnpm reads them, and says which ones pnpm 10 does not see", () => {
+    const { UWS_SPEC } = require("../../src/adopt.js");
+    const drop = { "fulmine.js>uWebSockets.js": "-" };
+    const ms = { ms: "2.1.3" };
+    const on = (version, pkg, workspace) =>
+        run([
+            "verify",
+            fixture({
+                "package.json": JSON.stringify({
+                    packageManager: `pnpm@${version}`,
+                    dependencies: { "uWebSockets.js": UWS_SPEC },
+                    ...pkg
+                }),
+                "pnpm-workspace.yaml": workspace
+            })
+        ]);
+    const recipe = 'blockExoticSubdeps: true\noverrides:\n  "fulmine.js>uWebSockets.js": "-"\n';
+    const unread = /note {2}pnpm 10 does not read this override of pnpm-workspace\.yaml: (.*)/;
+
+    for (const own of [{ pnpm: { overrides: ms } }, { resolutions: ms }]) {
+        const hidden = on("10.34.10", own, recipe);
+        assert.strictEqual(hidden.code, 1, "pnpm 10 does not see the drop, and refuses");
+        assert.strictEqual(hidden.out.match(unread)?.[1], "fulmine.js>uWebSockets.js");
+        const eleven = on("11.29.1", own, recipe);
+        assert.strictEqual(eleven.code, 0, "pnpm 11 reads only the workspace file");
+        assert.doesNotMatch(eleven.out, unread);
+    }
+    for (const own of [{ pnpm: { overrides: { ...ms, ...drop } } }, { resolutions: drop }]) {
+        const both = on("10.34.10", own, recipe);
+        assert.strictEqual(both.code, 0);
+        assert.doesNotMatch(both.out, unread);
+    }
+    assert.strictEqual(on("11.29.1", { pnpm: { overrides: drop } }, "").code, 1, "pnpm 11 ignores package.json");
+
+    // the override of express, that would leave Express running without a word
+    const express = 'overrides:\n  express: "npm:fulmine.js@^5"\n';
+    const silent = on("10.34.10", { resolutions: ms }, express);
+    assert.strictEqual(silent.out.match(unread)?.[1], "express");
+    assert.strictEqual(silent.code, 0, "the application starts, on Express");
+    assert.doesNotMatch(on("10.34.10", {}, express).out, unread);
+    assert.doesNotMatch(on("10.34.10", { resolutions: ms }, "overrides:\n  express: 5.1.0\n").out, unread);
 });
 
 test("verify accepts the two lines `npx fulmine.js pnpm` writes, and notices a pin that differs", () => {

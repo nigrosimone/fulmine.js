@@ -79,7 +79,7 @@ import type { Request, Response } from "fulmine.js";
 
 Requirements: Node 22, 24 or 26, on Linux or macOS (x64 or arm64) or Windows (x64). Not Alpine (glibc 2.38+
 is needed). Bun and Deno run it without µWS, through their own `node:http`: plain HTTP only, and
-[1.3x to 1.5x Express](./docs/compare.md#express-on-bun). pnpm refuses the install (`ERR_PNPM_EXOTIC_SUBDEP` on uWebSockets.js) until
+[1.3x to 1.5x Express](./docs/compare.md#express-on-bun). pnpm 11 refuses the install (`ERR_PNPM_EXOTIC_SUBDEP` on uWebSockets.js) until
 [one command](./docs/deployment.md#pnpm) is run. `npx fulmine.js verify` tells
 you in thirty seconds whether this machine, your package manager and your Docker image can run it,
 and [Deploying](./docs/deployment.md) has the Dockerfile that works.
@@ -95,7 +95,7 @@ npx fulmine.js migrate --dry-run   # say what it would change, change nothing
 npx fulmine.js migrate             # do it
 npx fulmine.js override            # when a framework requires express in its own code, not in yours
 npx fulmine.js angular             # angular.json's server build, one line of config
-npx fulmine.js pnpm                # the two lines a pnpm project needs before it installs this
+npx fulmine.js pnpm                # the two lines a pnpm 11 project needs before it installs this
 npx fulmine.js npm                 # the same for npm 12
 npx fulmine.js differences         # just the list of what to check by hand
 ```

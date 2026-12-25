@@ -84,8 +84,9 @@ the new one.
 
 ## pnpm
 
-pnpm 10.26 and later refuse a dependency of a dependency that comes from git, and µWebSockets.js is
-one, so on a clean project the install stops before anything runs:
+pnpm 11 refuses a dependency of a dependency that comes from git, and µWebSockets.js is one, so on a
+clean project the install stops before anything runs. pnpm 10 installs it, unless the project turns
+`blockExoticSubdeps` on, a setting it has from 10.26:
 
 ```
 $ pnpm add fulmine.js
