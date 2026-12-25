@@ -1,6 +1,7 @@
 import { defineConfig, type HeadConfig } from "vitepress";
 import llmstxt from "vitepress-plugin-llms";
 import { fileURLToPath } from "node:url";
+import { addSearchSection, verification, withNote } from "../context7.mjs";
 import arena from "./theme/arena.json";
 import realapps from "./theme/realapps.json";
 
@@ -59,6 +60,8 @@ export default defineConfig({
         if (pathname === "") head.push(["script", { type: "application/ld+json" }, JSON.stringify(softwareJsonLd)]);
         pageData.frontmatter.head = [...(pageData.frontmatter.head ?? []), ...head];
     },
+    transformHtml: (html) => withNote(html, origin),
+    buildEnd: ({ outDir }) => addSearchSection(outDir, origin),
     // llms.txt (the index) and llms-full.txt (every page in one file), for the models that read docs
     vite: {
         plugins: [llmstxt({ domain: origin })],
@@ -69,6 +72,7 @@ export default defineConfig({
         ["link", { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }],
         // the agent skill, for AI agents and registries (docs/public/.well-known/ard.json)
         ["link", { rel: "ard", href: "/.well-known/ard.json" }],
+        ["meta", verification],
         ["meta", { name: "theme-color", content: "#ff6b2c" }],
         ["meta", { property: "og:type", content: "website" }],
         ["meta", { property: "og:site_name", content: "Fulmine.js" }],
@@ -171,6 +175,7 @@ export default defineConfig({
                     { text: "Monitoring", link: "/monitoring" },
                     { text: "WebSockets", link: "/websockets" },
                     { text: "Raw µWS routes", link: "/uws-routes" },
+                    { text: "Cancelled requests", link: "/cancellation" },
                     { text: "NestJS", link: "/nest" },
                     { text: "Framework integrations", link: "/frameworks" }
                 ]
