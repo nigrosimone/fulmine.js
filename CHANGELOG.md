@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.34.8](https://github.com/nigrosimone/fulmine.js/compare/v5.34.7...v5.34.8) (2026-12-25)
+
+### Bug Fixes
+
+* **cli:** npm 12 refuses git dependencies, create, verify and a new npm command handle it ([0a19820](https://github.com/nigrosimone/fulmine.js/commit/0a198204d3df5802df2d7670fb131671865276d4))
+* **response:** writableEnded and writableFinished are false when the client goes before the answer, as on Express ([838f9e4](https://github.com/nigrosimone/fulmine.js/commit/838f9e42088e8f5ebc10146d78f1b7b5b26335c6))
+* **uws:** accept 16 KB of headers as node does, uWS stopped at 4 KB with a 400 ([cdf2159](https://github.com/nigrosimone/fulmine.js/commit/cdf21592ca203980360bc417ad13cbcdfbc15f5c))
+
 ## [5.34.7](https://github.com/nigrosimone/fulmine.js/compare/v5.34.6...v5.34.7) (2026-12-22)
 
 ### Bug Fixes
