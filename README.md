@@ -14,6 +14,7 @@ const express = require("fulmine.js"); // instead of require("express")
 
 [![npm version](https://img.shields.io/npm/v/fulmine.js)](https://www.npmjs.com/package/fulmine.js)
 [![npm downloads](https://img.shields.io/npm/dm/fulmine.js)](https://www.npmjs.com/package/fulmine.js)
+[![Tests](https://github.com/nigrosimone/fulmine.js/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/nigrosimone/fulmine.js/actions/workflows/test.yml)
 [![Node.js 22 | 24 | 26](https://img.shields.io/badge/Node.js-22%20%7C%2024%20%7C%2026-green)](https://nodejs.org)
 [![HTTP Arena](https://img.shields.io/endpoint?url=https://www.http-arena.com/badge/fulmine.js/h1.json)](https://www.http-arena.com/#tuned=0)
 [![HTTP/1.1 probe](https://www.http-probe.com/badges/fulmine-js.svg)](https://www.http-probe.com/servers/fulmine-js.html)
