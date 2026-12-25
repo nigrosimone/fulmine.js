@@ -1211,12 +1211,12 @@ function decodeParam(value) {
     try {
         return decodeURIComponent(value);
     } catch {
-        // a URIError as express throws it, for a handler written as `err instanceof URIError`
+        // a URIError as express throws it, for a handler written as `err instanceof URIError`. No
+        // `expose`: with it http-errors' isHttpError() says yes, and on express it says no
         /** @type {HttpError} */
         const err = new URIError(`Failed to decode param '${value}'`);
         err.status = 400;
         err.statusCode = 400;
-        err.expose = true;
         throw err;
     }
 }

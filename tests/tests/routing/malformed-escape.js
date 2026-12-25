@@ -4,9 +4,11 @@
 // Express matches a layer's path and decodes its parameters before it looks at the method, so a
 // request whose verb no route answers still gets the 400 rather than a 404. A literal path is
 // matched as bytes and decodes nothing, so an escape written into one is not an error at all.
-// The error is a URIError, which is what an error handler testing the class sees.
+// The error is a URIError, which is what an error handler testing the class sees, and it has no
+// `expose`: Medusa asks http-errors' isHttpError(), which looks at it, before it picks the status.
 
 const express = require("express");
+const { isHttpError } = require("http-errors");
 const { fetchTest } = require("../../helpers.js");
 
 const app = express();
@@ -37,7 +39,9 @@ app.use((err, req, res, next) => {
     res.status(err.status || 500).json({
         message: err.message,
         status: err.status ?? null,
-        isUriError: err instanceof URIError
+        isUriError: err instanceof URIError,
+        fields: Object.keys(err).sort(),
+        isHttpError: isHttpError(err)
     });
 });
 
