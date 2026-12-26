@@ -146,6 +146,8 @@ jobs:
                   # only until the package exists on npm and trusted publishing can be set up on it.
                   # With no secret, npm falls back to OIDC
                   NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+                  # prepack asks GitHub which files the pinned µWebSockets.js has, see tools/vendor-uws.js
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   # a prerelease published without a tag still becomes latest, so 5.0.0-rc.1 goes
                   # under "rc" and `npm i fulmine.js` keeps handing out the last stable one

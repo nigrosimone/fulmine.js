@@ -13,6 +13,8 @@ the map.
 | [`header-fuzz.js`](header-fuzz.js)                           | hostile values through the response API                   | `npm run fuzz:headers`  |
 | [`session-fuzz.js`](session-fuzz.js)                         | several requests down one connection                      | `npm run fuzz:session`  |
 | [`express-suite.js`](express-suite.js)                       | Express's own test suite, run against this                | `npm run test:express`  |
+| [`vendor-uws.js`](vendor-uws.js)                             | puts µWebSockets.js in the package, `npm pack` runs it    | `npm pack`              |
+| [`packed-install.js`](packed-install.js)                     | installs the packed package in containers with no git     | `npm run test:packed`   |
 | [`release-local.js`](release-local.js)                       | publishing by hand, when the workflow cannot              | `npm run release:local` |
 | [`gates.js`](gates.js)                                       | the checks under "Before you commit", summed up           | `npm run gates`         |
 | [`check-differential-tests.js`](check-differential-tests.js) | refuses a test left pointing at src/ by tests/singular.js | lint-staged             |

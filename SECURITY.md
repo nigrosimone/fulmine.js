@@ -36,7 +36,7 @@ Anything where Fulmine answers a request differently from how it should, in a wa
     request from a bare µWebSockets.js application, with nothing of this project in it:
 
     ```js
-    require("uWebSockets.js")
+    require("fulmine.js/vendor/uWebSockets.js/index.js")
         .App()
         .any("/*", (res) => res.end("ok"))
         .listen(3000, () => {});

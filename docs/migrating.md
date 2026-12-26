@@ -13,8 +13,6 @@ import in your entry file, or use the CLI to update a whole project.
 npm install fulmine.js
 ```
 
-If npm 12 stops with `EALLOWGIT`, [two commands](./deployment.md#npm-12) let it through.
-
 ```js
 const express = require("express"); // [!code --]
 const express = require("fulmine.js"); // [!code ++]
@@ -67,8 +65,8 @@ The `server.ts` that `ng add @angular/ssr` generates is an ordinary Express appl
 one-line change applies, and `@angular/ssr`'s own `AngularNodeAppEngine` and
 `writeResponseToNodeResponse` work against Fulmine's request and response unchanged. One extra step
 is needed, and it is Angular's build rather than this library: the server bundle is built with
-esbuild, which tries to inline every dependency and cannot load µWS's native binary. The two names
-have to be declared external in `angular.json`, which is what this writes:
+esbuild, which tries to inline every dependency and cannot load µWS's native binary. Fulmine has to be
+declared external in `angular.json`, which is what this writes:
 
 ```sh
 npx fulmine.js angular             # every server build in angular.json
@@ -80,7 +78,7 @@ alone:
 
 ```json
 "architect": { "build": { "options": {
-    "externalDependencies": ["fulmine.js", "uWebSockets.js"]
+    "externalDependencies": ["fulmine.js"]
 } } }
 ```
 
@@ -192,9 +190,6 @@ overrides:
 
 pnpm 10 ignores that file when `package.json` has overrides of its own, under `pnpm.overrides` or
 `resolutions`. In that case write the same line under `pnpm.overrides` too, which `override` does.
-
-On pnpm 11, run [`npx fulmine.js pnpm`](./deployment.md#pnpm) as well, and on npm 12
-the [two commands](./deployment.md#npm-12), or the install refuses the git dependency fulmine has.
 
 Then reinstall, so the lockfile is rewritten:
 

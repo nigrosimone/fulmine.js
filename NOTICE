@@ -12,6 +12,24 @@ itself and can be inspected with `git log` and `git shortlog -sn`.
 Fulmine is not affiliated with, endorsed by, or maintained by the authors of
 Ultimate Express.
 
+The published package includes the binaries of uWebSockets.js
+(https://github.com/uNetworking/uWebSockets.js), Authored by Alex Hultman,
+2018-2026, licensed under the Apache License, Version 2.0. They are in
+vendor/uWebSockets.js, not modified, as the "binaries" branch of that repository
+has them; the source_commit file there names the source they are built from. The
+licenses of the libraries linked in them are in UWS_LICENSES.
+
+  - Those files are redistributed under the terms of their own licenses, "AS IS",
+    without warranties or conditions of any kind. Fulmine and its author give no
+    warranty, support or indemnity for them, and accept no liability on behalf of
+    their authors (sections 7, 8 and 9 of the Apache License).
+  - The README.md that comes with them says: 'Files in this "binaries" branch are
+    all licensed under Apache License 2.0'. It is in vendor/uWebSockets.js too.
+  - Fulmine is not a mirror or a distribution of uWebSockets.js, and is not
+    affiliated with, endorsed by, or maintained by its authors. The names
+    uWebSockets.js, uWebSockets and uSockets are used here only to say where the
+    files come from (section 6 of the Apache License).
+
 This product includes code derived from fast-querystring
 (https://github.com/anonrig/fast-querystring), vendored in src/parse-query.js
 and licensed under the MIT License, which requires the following to travel with

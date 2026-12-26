@@ -26,40 +26,18 @@ let uWS;
 const otherRuntime = process.versions.bun ? "Bun" : process.versions.deno ? "Deno" : undefined;
 
 /**
- * A project on pnpm or npm 12 owns the uWebSockets.js dependency itself, see src/adopt.js, so the
- * one installed can drift from the one this package pins and was tested against. Said once, when
- * it is loaded: an app served through node's http never loads it and has nothing to hear.
+ * The published package carries µWS, see tools/vendor-uws.js. A checkout has it as a dev dependency.
+ *
+ * @returns {any}
  */
-function warnOnDrift() {
-    const pkg = require("../package.json");
-    const spec = pkg.dependencies["uWebSockets.js"];
-    const pinnedVersion = /#v?([\d.]+)$/.exec(spec)?.[1];
-    // The binaries branch can keep the release's version after rebuilding newer source. Its
-    // source_commit file records that source; uwsSourceCommit is copied from the pinned build.
-    const pinnedSource = /#[a-f\d]{40}$/i.test(spec) ? pkg.uwsSourceCommit : undefined;
-    /** @type {string|undefined} */
-    let installed;
-    /** @type {string|undefined} */
-    let source;
+function requireUWS() {
     try {
-        // its exports map does not expose package.json, so it is read beside the entry point
-        const path = require("path");
-        const fs = require("fs");
-        const beside = path.dirname(require.resolve("uWebSockets.js"));
-        installed = JSON.parse(fs.readFileSync(path.join(beside, "package.json"), "utf8")).version;
-        if (pinnedSource) source = fs.readFileSync(path.join(beside, "source_commit"), "utf8").trim();
-    } catch {
-        // nothing to compare against, which is not worth a warning of its own
-    }
-    const expected = pinnedSource ?? pinnedVersion;
-    const actual = pinnedSource ? source : installed;
-    if (expected && actual && actual !== expected) {
-        const found = pinnedSource ? `${installed ?? "unknown"} (source ${source})` : installed;
-        const tested = pinnedSource ? `source ${pinnedSource}` : pinnedVersion;
-        console.warn(
-            `fulmine.js: uWebSockets.js ${found} is installed, this version was tested with ${tested}.\n` +
-                "  When the project owns that pin, `npx fulmine.js pnpm` or `npx fulmine.js npm` writes the tested one."
-        );
+        // @ts-expect-error a checkout does not have it
+        return require("../vendor/uWebSockets.js/index.js");
+    } catch (error) {
+        // the copy that is there and does not load says why by itself
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== "MODULE_NOT_FOUND") throw error;
+        return require("uWebSockets.js");
     }
 }
 
@@ -77,10 +55,9 @@ function loadUWS() {
                     `express({ uwsOptions }), app.uws() and app.uwsApp need Node. Plain HTTP works, through ${otherRuntime}'s node:http.`
             );
         }
-        warnOnDrift();
         // µWS takes 4 KB of headers and node 16: it reads this once, when it is loaded
         process.env.UWS_HTTP_MAX_HEADERS_SIZE ??= String(require("http").maxHeaderSize);
-        uWS = /** @type {any} */ (require("uWebSockets.js"));
+        uWS = requireUWS();
         try {
             // disable Uwebsockets header
             uWS._cfg("999999990007");

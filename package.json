@@ -1,7 +1,6 @@
 {
     "name": "fulmine.js",
     "version": "5.34.8",
-    "uwsSourceCommit": "42aee84b3677747ec7417c406c593898e81f2100",
     "description": "Drop-in Express 5 replacement on uWebSockets.js, up to 33x Express on HttpArena. Same API, your middleware and framework keep working.",
     "main": "src/index.js",
     "type": "commonjs",
@@ -27,6 +26,7 @@
         "test:performance": "node --test --test-concurrency=1 --test-timeout=120000 \"tests/performance/*.test.js\"",
         "test:types": "tsd --files tests/types/*.test-d.ts",
         "test:express": "node tools/express-suite.js",
+        "test:packed": "node tools/packed-install.js",
         "fuzz": "node tools/fuzz.js",
         "benchmark:compare": "node benchmark/run.js",
         "cover": "npm run cover:full && npm run cover:report",
@@ -37,6 +37,8 @@
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "prepare": "husky",
+        "prepack": "node tools/vendor-uws.js",
+        "postpack": "node tools/vendor-uws.js --clean",
         "release": "release-it",
         "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.typecheck.json",
         "benchmark:ab": "node benchmark/ab.js",
@@ -56,12 +58,14 @@
     },
     "files": [
         "src",
+        "vendor",
         "docs/*.md",
         "!docs/index.md",
         "LICENSE",
         "NOTICE",
         "EXPRESS_LICENSE",
-        "COMPRESSION_LICENSE"
+        "COMPRESSION_LICENSE",
+        "UWS_LICENSES"
     ],
     "repository": {
         "type": "git",
@@ -127,7 +131,6 @@
         "range-parser": "^1.3.0",
         "statuses": "^2.0.2",
         "type-is": "^2.1.0",
-        "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.72.0",
         "vary": "^1.1.2"
     },
     "peerDependencies": {
@@ -226,6 +229,7 @@
         "tsd": "^0.33.0",
         "typescript": "^6.0.3",
         "typescript7": "npm:typescript@^7.1.2",
+        "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.72.0",
         "vhost": "^3.0.2"
     },
     "contributors": [

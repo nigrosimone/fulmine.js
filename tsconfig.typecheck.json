@@ -30,7 +30,9 @@
         "skipLibCheck": true,
         "types": ["node"],
         "paths": {
-            "fulmine.js": ["./src/types.d.ts"]
+            "fulmine.js": ["./src/types.d.ts"],
+            // only the published package has the copy
+            "fulmine.js/vendor/uWebSockets.js/index.js": ["./node_modules/uWebSockets.js/index.d.ts"]
         }
     },
     "include": ["src/**/*"],

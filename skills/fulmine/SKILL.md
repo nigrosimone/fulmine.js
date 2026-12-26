@@ -17,10 +17,6 @@ npx fulmine.js migrate             # rewrite require("express") / import ... fro
 npx fulmine.js differences         # what to check by hand
 ```
 
-On npm 12 every `npx fulmine.js` command, and `npm install fulmine.js`, stops with `EALLOWGIT` until the
-project allows git. This is a default of npm, not a broken package. The two commands that fix it are in
-https://fulmine.sndesign.it/deployment.md under "npm 12"; with npx add the flag, `npx --allow-git=all fulmine.js verify`.
-
 - New project: `npx fulmine.js create my-app` (`--ts` for TypeScript, `--pnpm` for pnpm), with a
   Dockerfile that works.
 - A framework that requires Express in its own code: `npx fulmine.js override` writes the
@@ -28,7 +24,7 @@ https://fulmine.sndesign.it/deployment.md under "npm 12"; with npx add the flag,
   On npm remove `package-lock.json` too, not only `node_modules`: npm keeps the Express it finds there.
 - NestJS: `new FulmineExpressAdapter()` from `fulmine.js/nest` in `NestFactory.create`.
 - Angular SSR: `server.ts` takes the one-line change, then `npx fulmine.js angular` marks
-  `fulmine.js` and `uWebSockets.js` external in `angular.json`.
+  `fulmine.js` external in `angular.json`.
 - ESM and TypeScript: `import express, { Router, json } from "fulmine.js"`,
   `import type { Request, Response } from "fulmine.js"`.
 
@@ -37,24 +33,12 @@ files are not Express here.
 
 ## Install traps
 
-µWS is a native binary installed from GitHub, not from npm. Most failures come from this.
+µWS is a native binary. Most failures come from this.
 
 - **Node 22, 24 or 26 only.** Node 23 and 25 have no binary and fail at `require`.
 - **glibc 2.38 or newer.** No Alpine (musl), no Debian bookworm. `node:26` and `node:26-slim` are
   trixie and work. `node:22` and `node:24` are still bookworm: use `node:22-trixie-slim` /
   `node:24-trixie-slim`.
-- **git must be in the image when `npm install` runs**: `-slim` images need
-  `apt-get install -y git ca-certificates`, or use a multi-stage build (install on `node:26`, run on
-  `node:26-slim`).
-- If git rewrites GitHub to ssh in CI, the install fails with a permission error that does not name
-  µWS. Fix: `git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"`.
-- **pnpm 11** refuses it with `ERR_PNPM_EXOTIC_SUBDEP`. Run `npx fulmine.js pnpm`, then
-  `pnpm install`.
-- **npm 12** refuses it with `EALLOWGIT`, its default is `allow-git=none`. The project needs
-  `allow-git=root` in `.npmrc` and µWS in its own `dependencies`, at the spec fulmine pins. After 5.34.7
-  `npx --allow-git=all fulmine.js npm` writes both. Commit `.npmrc` and copy it in the
-  Dockerfile before `npm ci`. npm 11.9 to 11.12 refuse `root` too, a bug: update npm. Where git must
-  stay off, host µWS in the private registry (see the Deploying page).
 - Bun and Deno run it through their own `node:http`: plain HTTP works, but no WebSockets, no TLS
   through `uwsOptions`, no `app.uwsApp`, and no µWS speed.
 

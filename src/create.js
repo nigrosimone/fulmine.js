@@ -22,7 +22,6 @@ limitations under the License.
 
 const fs = require("fs");
 const path = require("path");
-const { withPnpmOverride, UWS_SPEC, NPMRC } = require("./adopt.js");
 
 const SELF = "fulmine.js";
 
@@ -94,8 +93,7 @@ function packageSource(name, ts) {
                   dev: "node --watch --experimental-strip-types src/server.ts"
               }
             : { start: "node server.js", dev: "node --watch server.js" },
-        // npm 12 and pnpm refuse a git dependency of a dependency, so the project owns it
-        dependencies: { [SELF]: `^${MAJOR}`, "uWebSockets.js": UWS_SPEC },
+        dependencies: { [SELF]: `^${MAJOR}` },
         ...(ts ? { devDependencies: { "@types/node": `^${nodeMajor()}`, typescript: "^5" } } : {}),
         engines: { node: ">=22" }
     };
@@ -118,16 +116,16 @@ const TSCONFIG = `{
 `;
 
 /**
- * Install with the full image, which has git for the µWS fetch, run with the slim one. trixie or
- * newer on both, since bookworm's glibc is too old for the binary and Alpine has no build at all.
+ * trixie or newer, since bookworm's glibc is too old for the binary and Alpine has no build at all.
  *
  * @param {boolean} ts
- * @param {boolean} pnpm install with pnpm, whose lockfile and workspace file come along
+ * @param {boolean} pnpm install with pnpm, whose lockfile comes along
  * @returns {string}
  */
 function dockerfileSource(ts, pnpm) {
     const major = nodeMajor();
-    const manifests = pnpm ? "package.json pnpm-lock.yaml pnpm-workspace.yaml" : "package*.json .npmrc";
+    // pnpm-*: the workspace file too, once the project has one
+    const manifests = pnpm ? "package.json pnpm-*.yaml" : "package*.json";
     const install = pnpm ? "npm install -g pnpm@11 && pnpm install --frozen-lockfile" : "npm ci";
     const build = ts
         ? `COPY ${manifests} tsconfig.json ./
@@ -147,7 +145,7 @@ CMD ["node", "dist/server.js"]`
 COPY . .
 EXPOSE 3000
 CMD ["node", "server.js"]`;
-    return `FROM node:${major}-trixie AS build
+    return `FROM node:${major}-trixie-slim AS build
 WORKDIR /app
 ${build}
 
@@ -177,8 +175,6 @@ function projectFiles(name, ts, pnpm) {
         "package.json": packageSource(name, ts),
         [ts ? "src/server.ts" : "server.js"]: serverSource(ts),
         ...(ts ? { "tsconfig.json": TSCONFIG } : {}),
-        // what each of them wants beside the dependency, see `npx fulmine.js pnpm` and `npm`
-        ...(pnpm ? { "pnpm-workspace.yaml": /** @type {string} */ (withPnpmOverride("")) } : { ".npmrc": NPMRC }),
         "public/index.html": INDEX_HTML,
         Dockerfile: dockerfileSource(ts, pnpm),
         ".dockerignore": "node_modules\n.git\ndist\n",
@@ -190,7 +186,7 @@ function projectFiles(name, ts, pnpm) {
  * `npx fulmine.js create <dir> [--ts] [--pnpm]`
  *
  * pnpm is also read from how this was started: `pnpm dlx fulmine.js create` says so in the user
- * agent npm and pnpm both set, and a project started that way would otherwise fail its first install.
+ * agent npm and pnpm both set.
  *
  * @param {string[]} argv everything after the command
  * @returns {number} exit code
@@ -229,17 +225,8 @@ function create(argv) {
     console.log(`  cd ${given}`);
     console.log(`  ${pm} install`);
     console.log(`  ${pm} run dev${ts ? `                 # or ${pm} run build && ${pm} start` : ""}\n`);
-    if (pnpm) {
-        console.log("pnpm refuses a git dependency of a dependency, and µWebSockets.js is one, so this project owns");
-        console.log(
-            "it: the pin in package.json and the override in pnpm-workspace.yaml. See docs/deployment.md#pnpm."
-        );
-    } else {
-        console.log("npm 12 refuses git dependencies by default, and µWebSockets.js is one, so this project owns it:");
-        console.log("the pin in package.json and allow-git=root in .npmrc. See docs/deployment.md#npm-12.");
-    }
     console.log(
-        `The Dockerfile uses node:${nodeMajor()}-trixie, since Alpine and bookworm cannot load µWebSockets.js.`
+        `The Dockerfile uses node:${nodeMajor()}-trixie-slim, since Alpine and bookworm cannot load µWebSockets.js.`
     );
     console.log(`\`npx ${SELF} verify\` says whether this machine can, before you install anything.\n`);
     return 0;

@@ -10,6 +10,7 @@ export default [
     {
         ignores: [
             "node_modules/**",
+            "vendor/**",
             "coverage/**",
             ".nyc_output/**",
             "benchmark/assets/**",

@@ -48,6 +48,9 @@ integrations/apps/*/package-lock.json
 # what `tsoa spec-and-routes` writes next to the controller, before tsc compiles it into build/
 integrations/apps/tsoa/src/routes.ts
 
+# the µWebSockets.js that npm pack puts in the package, see tools/vendor-uws.js
+vendor/
+
 # what VitePress builds and caches for the docs site, site/ is the source
 site/.vitepress/dist/
 site/.vitepress/cache/

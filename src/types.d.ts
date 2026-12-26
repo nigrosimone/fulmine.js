@@ -16,7 +16,8 @@ limitations under the License.
 
 declare module "fulmine.js" {
     import e from "express";
-    import uWS from "uWebSockets.js";
+    // by the package's own name: a declared module cannot import a relative path
+    import uWS from "fulmine.js/vendor/uWebSockets.js/index.js";
     import { ZlibOptions, BrotliOptions } from "zlib";
     import serveStatic = require("serve-static");
 

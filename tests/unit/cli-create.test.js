@@ -143,52 +143,28 @@ test("create refuses a directory with something in it, and asks for one when non
     assert.match(none.out, /Usage/);
 });
 
-test("create --pnpm makes the project own uWebSockets.js, which is what pnpm needs to install it", () => {
-    const { UWS_SPEC } = require("../../src/adopt.js");
+test("create --pnpm writes a Dockerfile for pnpm, and neither flavour asks for anything but this package", () => {
     const parent = scratch();
+    const read = (name, file) => fs.readFileSync(path.join(parent, name, file), "utf8");
     const { code, out } = run(["create", "demo", "--pnpm"], parent);
     assert.strictEqual(code, 0, out);
-    const project = path.join(parent, "demo");
-    const pkg = JSON.parse(fs.readFileSync(path.join(project, "package.json"), "utf8"));
-    assert.strictEqual(pkg.dependencies["uWebSockets.js"], UWS_SPEC);
-    assert.strictEqual(
-        fs.readFileSync(path.join(project, "pnpm-workspace.yaml"), "utf8"),
-        'overrides:\n  "fulmine.js>uWebSockets.js": "-"\n'
-    );
-    assert.match(fs.readFileSync(path.join(project, "Dockerfile"), "utf8"), /pnpm install --frozen-lockfile --prod/);
+    assert.match(read("demo", "Dockerfile"), /pnpm install --frozen-lockfile --prod/);
     assert.match(out, /pnpm install/);
 
     // the same, read from how the command was started rather than from a flag
-    const byAgent = scratch();
-    execFileSync(process.execPath, [cli, "create", "agent"], {
-        cwd: byAgent,
-        encoding: "utf8",
-        env: { ...process.env, npm_config_user_agent: "pnpm/11.13.0 npm/? node/v26.0.0 linux x64" }
-    });
-    assert.ok(fs.existsSync(path.join(byAgent, "agent", "pnpm-workspace.yaml")));
-
-    // and an npm start does not carry the workspace file
-    const plain = scratch();
-    execFileSync(process.execPath, [cli, "create", "plain"], {
-        cwd: plain,
-        encoding: "utf8",
-        env: { ...process.env, npm_config_user_agent: "npm/11.0.0 node/v26.0.0 linux x64" }
-    });
-    assert.ok(!fs.existsSync(path.join(plain, "plain", "pnpm-workspace.yaml")));
-});
-
-test("create makes the project own uWebSockets.js and allows git for it, which is what npm 12 needs", () => {
-    const { UWS_SPEC, npmGitPolicy } = require("../../src/adopt.js");
-    const parent = scratch();
-    const { code, out } = run(["create", "demo"], parent);
-    assert.strictEqual(code, 0, out);
-    const project = path.join(parent, "demo");
-    const pkg = JSON.parse(fs.readFileSync(path.join(project, "package.json"), "utf8"));
-    assert.strictEqual(pkg.dependencies["uWebSockets.js"], UWS_SPEC);
-    assert.strictEqual(npmGitPolicy(fs.readFileSync(path.join(project, ".npmrc"), "utf8")), "root");
-    // npm ci in the image reads it too
-    assert.match(fs.readFileSync(path.join(project, "Dockerfile"), "utf8"), /^COPY package\*\.json \.npmrc \.\/$/m);
-
-    run(["create", "with-pnpm", "--pnpm"], parent);
-    assert.ok(!fs.existsSync(path.join(parent, "with-pnpm", ".npmrc")), "pnpm reads its own file");
+    for (const [name, agent, install] of [
+        ["by-pnpm", "pnpm/11.13.0 npm/? node/v26.0.0 linux x64", /pnpm install/],
+        ["by-npm", "npm/11.0.0 node/v26.0.0 linux x64", /RUN npm ci --omit=dev/]
+    ]) {
+        execFileSync(process.execPath, [cli, "create", name], {
+            cwd: parent,
+            encoding: "utf8",
+            env: { ...process.env, npm_config_user_agent: agent }
+        });
+        assert.match(read(name, "Dockerfile"), install);
+        assert.deepStrictEqual(Object.keys(JSON.parse(read(name, "package.json")).dependencies), ["fulmine.js"]);
+        for (const file of [".npmrc", "pnpm-workspace.yaml"]) {
+            assert.ok(!fs.existsSync(path.join(parent, name, file)), `${name}/${file}`);
+        }
+    }
 });

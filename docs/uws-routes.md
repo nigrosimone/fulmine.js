@@ -55,7 +55,7 @@ It is for the few routes where every microsecond is worth more than the Express 
 
 ## µWS's own utilities: `express.uWS`
 
-`express.uWS` is µWebSockets.js itself, the same instance the application serves with, so a raw route can use everything the module offers without requiring the binary a second time (under pnpm it is not even reachable from your project). It is loaded on the first read, not when `fulmine.js` is required, and reading it on Bun or Deno throws. It is not a named ESM export: `import express from "fulmine.js"`, then `express.uWS`.
+`express.uWS` is µWebSockets.js itself, the same instance the application serves with, so a raw route can use everything the module offers without requiring the binary a second time. It is loaded on the first read, not when `fulmine.js` is required, and reading it on Bun or Deno throws. It is not a named ESM export: `import express from "fulmine.js"`, then `express.uWS`.
 
 `getParts()` splits a `multipart/form-data` body. Collecting the body is the handler's, as on µWS:
 

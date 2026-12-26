@@ -329,3 +329,26 @@ jobs:
 
             - name: Run Express's test suite against fulmine
               run: npm run test:express -- --ci
+
+    # the published package carries µWebSockets.js, and only this installs it: no git, and the
+    # package managers that refuse a git dependency
+    packed:
+        name: Packed install
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Use Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: "24"
+
+            - name: Install dependencies
+              run: npm install --include=dev
+
+            - name: Pack, and install it with no git
+              env:
+                  # the files of the pinned commit are asked to GitHub, that limits who has no token
+                  GH_TOKEN: ${{ github.token }}
+              run: npm run test:packed

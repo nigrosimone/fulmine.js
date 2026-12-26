@@ -44,6 +44,7 @@ npm run benchmark:profile -- --scenario api-endpoint   # where the time goes, fo
 
 npm run test:express                            # Express's own test suite, run against this
 npm run test:express -- res.sendFile --verbose  # one area of it, with mocha's output
+npm run test:packed                             # the package as published, installed with no git (docker)
 
 npm run integrations:install                    # the frameworks that build on Express, beside the project
 npm run test:integrations                       # the same application on Express and on this

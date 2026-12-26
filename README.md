@@ -56,10 +56,6 @@ Or in a project you already have:
 npm install fulmine.js
 ```
 
-npm 12 refuses git dependencies by default (`EALLOWGIT`), and µWebSockets.js is one:
-[two commands](./docs/deployment.md#npm-12) let it through. With `npx` it is one flag,
-`npx --allow-git=all fulmine.js create my-app`.
-
 ```js
 const express = require("fulmine.js");
 const app = express();
@@ -79,9 +75,8 @@ import type { Request, Response } from "fulmine.js";
 
 Requirements: Node 22, 24 or 26, on Linux or macOS (x64 or arm64) or Windows (x64). Not Alpine (glibc 2.38+
 is needed). Bun and Deno run it without µWS, through their own `node:http`: plain HTTP only, and
-[1.3x to 1.5x Express](./docs/compare.md#express-on-bun). pnpm 11 refuses the install (`ERR_PNPM_EXOTIC_SUBDEP` on uWebSockets.js) until
-[one command](./docs/deployment.md#pnpm) is run. `npx fulmine.js verify` tells
-you in thirty seconds whether this machine, your package manager and your Docker image can run it,
+[1.3x to 1.5x Express](./docs/compare.md#express-on-bun).
+`npx fulmine.js verify` tells you in thirty seconds whether this machine and your Docker image can run it,
 and [Deploying](./docs/deployment.md) has the Dockerfile that works.
 
 ## Migrate an existing Express app
@@ -95,8 +90,6 @@ npx fulmine.js migrate --dry-run   # say what it would change, change nothing
 npx fulmine.js migrate             # do it
 npx fulmine.js override            # when a framework requires express in its own code, not in yours
 npx fulmine.js angular             # angular.json's server build, one line of config
-npx fulmine.js pnpm                # the two lines a pnpm 11 project needs before it installs this
-npx fulmine.js npm                 # the same for npm 12
 npx fulmine.js differences         # just the list of what to check by hand
 ```
 
@@ -167,7 +160,7 @@ with the reason for each: [Differences from Express](./docs/differences.md).
 - [How it's built](./docs/how-its-built.md): where the speed comes from, and the fixes made in Node.js and µWS
 - [Migrating](./docs/migrating.md): the CLI, Angular SSR, NestJS, and when Express is somebody else's dependency
 - [NestJS](./docs/nest.md): the adapter, WebSocket gateways, against the Express and Fastify adapters
-- [Deploying](./docs/deployment.md): Docker, npm 12, pnpm, a private npm registry, behind a proxy
+- [Deploying](./docs/deployment.md): Docker, behind a proxy
 - [Performance](./docs/performance.md): the numbers, the tips, `profile`, `explain` and the testing helpers
 - [Real applications](./docs/real-apps.md): LibreChat, n8n and Actual Budget on Fulmine, CPU per user
 - [Monitoring](./docs/monitoring.md): Sentry and other tracers, through the diagnostics channels

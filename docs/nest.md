@@ -14,8 +14,6 @@ as they are.
 npm install fulmine.js
 ```
 
-If npm 12 stops with `EALLOWGIT`, [two commands](./deployment.md#npm-12) let it through.
-
 `@nestjs/platform-express` stays installed: the adapter extends its `ExpressAdapter`.
 
 ```ts
