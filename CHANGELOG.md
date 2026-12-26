@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.35.0](https://github.com/nigrosimone/fulmine.js/compare/v5.34.8...v5.35.0) (2026-12-26)
+
+### Features
+
+* the npm package carries the uWebSockets.js binaries, installing needs no git ([d60fdc6](https://github.com/nigrosimone/fulmine.js/commit/d60fdc6dd256fce4b1f7859c7492a25084f92a84))
+
+### Bug Fixes
+
+* **cli:** the override recipe removes package-lock.json too, npm keeps the express it finds there ([7f59668](https://github.com/nigrosimone/fulmine.js/commit/7f59668ffe7f5648831906720fab0fce5edc4578))
+* **cli:** verify reads the overrides where pnpm 10 reads them, and only pnpm 11 refuses the git dependency ([b2cc127](https://github.com/nigrosimone/fulmine.js/commit/b2cc127c8dcac42cc26c3ae51c8ab26b3e276529))
+* **cli:** write the pnpm override in package.json too when it has overrides, pnpm 10 then reads only those ([4780321](https://github.com/nigrosimone/fulmine.js/commit/4780321693bb58756429f908d4a216b1e7074cfe))
+* **params:** the error of a param that does not decode has no expose, as on Express ([80ce638](https://github.com/nigrosimone/fulmine.js/commit/80ce6387e80c1030bb17caced75502d1a6fe7e79))
+
 ## [5.34.8](https://github.com/nigrosimone/fulmine.js/compare/v5.34.7...v5.34.8) (2026-12-25)
 
 ### Bug Fixes
