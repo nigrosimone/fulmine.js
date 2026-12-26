@@ -16,8 +16,9 @@ The published package includes the binaries of uWebSockets.js
 (https://github.com/uNetworking/uWebSockets.js), Authored by Alex Hultman,
 2018-2026, licensed under the Apache License, Version 2.0. They are in
 vendor/uWebSockets.js, not modified, as the "binaries" branch of that repository
-has them; the source_commit file there names the source they are built from. The
-licenses of the libraries linked in them are in UWS_LICENSES.
+has them; the source_commit file there names the source they are built from. They
+are there only for Fulmine to run on, their path is not exported. The licenses of
+the libraries linked in them are in UWS_LICENSES.
 
   - Those files are redistributed under the terms of their own licenses, "AS IS",
     without warranties or conditions of any kind. Fulmine and its author give no

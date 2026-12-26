@@ -39,6 +39,18 @@ test("nobody who installs this package is asked for git", () => {
     assert.strictEqual(pkg.scripts.prepack, "node tools/vendor-uws.js");
 });
 
+test("the binaries are for this package only, their path is not exported", async () => {
+    const refused = { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" };
+    for (const file of ["index.js", "index.mjs", "package.json", "uws_linux_x64_137.node"]) {
+        const id = `fulmine.js/vendor/uWebSockets.js/${file}`;
+        assert.throws(() => require(id), refused, id);
+        await assert.rejects(import(id), refused, id);
+    }
+    // what was reachable by path still is
+    assert.strictEqual(require("fulmine.js/package.json").name, "fulmine.js");
+    assert.ok(require.resolve("fulmine.js/src/cli.js"));
+});
+
 test("the licenses that travel with the binaries are there", () => {
     const text = fs.readFileSync(path.join(__dirname, "../../UWS_LICENSES"), "utf8");
     for (const name of ["BoringSSL", "fiat-crypto", "lsquic", "ls-qpack", "ls-hpack", "xxHash"]) {

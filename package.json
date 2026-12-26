@@ -14,6 +14,10 @@
             "default": "./src/nest.js"
         },
         "./package.json": "./package.json",
+        "./vendor/uWebSockets.js/index.js": {
+            "types": "./vendor/uWebSockets.js/index.d.ts"
+        },
+        "./vendor/*": null,
         "./*": "./*"
     },
     "bin": {

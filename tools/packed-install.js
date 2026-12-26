@@ -46,11 +46,20 @@ app.listen(3000, async () => {
     socket.onopen = () => socket.send("echo");
     socket.onmessage = ({ data }) => {
         const vendored = Object.keys(require.cache).some((file) => file.includes("fulmine.js/vendor/uWebSockets.js"));
-        console.log(["answered", body, data, vendored].join(" "));
+        let refused;
+        try {
+            require("fulmine.js/vendor/uWebSockets.js/index.js");
+        } catch (error) {
+            refused = error.code;
+        }
+        console.log(["answered", body, data, vendored, refused].join(" "));
         process.exit(0);
     };
 });
 `;
+
+// served by the copy in the package, that nobody else can require
+const ANSWER = 'answered {"n":"7"} echo true ERR_PACKAGE_PATH_NOT_EXPORTED';
 
 /**
  * @param {string} dir what is mounted at /pkg
@@ -64,8 +73,7 @@ function installIn(dir, install) {
             "docker",
             ["run", "--rm", "-v", `${dir}:/pkg:ro`, IMAGE, "sh", "-c", script],
             { timeout: 300000 },
-            (error, stdout, stderr) =>
-                resolve({ ok: !error && stdout.includes('answered {"n":"7"} echo true'), out: stdout + stderr })
+            (error, stdout, stderr) => resolve({ ok: !error && stdout.includes(ANSWER), out: stdout + stderr })
         );
     });
 }
