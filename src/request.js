@@ -160,14 +160,17 @@ module.exports = class Request extends LazyReadable {
         const r = /** @type {Request} */ (currentRequest);
         collected[collectedCount++] = headerKey;
         collected[collectedCount++] = value;
+        // The length goes first here and below: it turns most names away without comparing the text.
+        // "name".length costs what the bare number does, a const measured slower on Node 24
+        //
         // the response, built right after, must not answer keep-alive to a client that said close
-        if (headerKey.length === 10 && headerKey === "connection" && saysClose(value)) {
+        if (headerKey.length === "connection".length && headerKey === "connection" && saysClose(value)) {
             r._connectionClose = true;
         } else if (
-            (headerKey.length === 14 && headerKey === "content-length") ||
-            (headerKey.length === 17 && headerKey === "transfer-encoding")
+            (headerKey.length === "content-length".length && headerKey === "content-length") ||
+            (headerKey.length === "transfer-encoding".length && headerKey === "transfer-encoding")
         ) {
-            if (headerKey.length === 14) {
+            if (headerKey.length === "content-length".length) {
                 // a second content-length, or one that is not a byte count, frames the request
                 // differently from the wire, see _mustRefuse and isByteCount
                 if (r._sawContentLength || !isByteCount(value)) {
@@ -181,7 +184,7 @@ module.exports = class Request extends LazyReadable {
             // one with a bad charset is a 415, so a chain may not step over it
             r._hasBodyHeaders = true;
             // content-length: 0 needs no onData subscription
-            if (value !== "0" || headerKey.length === 17) {
+            if (value !== "0" || headerKey.length === "transfer-encoding".length) {
                 r._declaresBody = true;
             }
         }
@@ -1317,7 +1320,7 @@ module.exports = class Request extends LazyReadable {
                 const entries = this.#rawHeadersEntries;
                 for (let i = 0, len = entries.length; i < len; i += 2) {
                     const key = entries[i];
-                    if (key.length === 13 || key.length === 17) {
+                    if (key.length === "if-none-match".length || key.length === "if-modified-since".length) {
                         if (key === "if-none-match" || key === "if-modified-since") {
                             hasConditional = true;
                             break;
