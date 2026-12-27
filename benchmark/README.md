@@ -152,6 +152,19 @@ functions nobody had touched moved on their own, so anything smaller than that s
 result. Samples have been weighted by the profiler's own timeDelta since 2026-08-15, and a number
 printed before that date does not compare with a new one.
 
+`--allocations` reports bytes per request instead, by the function that allocated them and with what
+the collector already took included. It takes the same options:
+
+```bash
+npm run benchmark:profile -- --scenario api-endpoint --allocations
+npm run benchmark:profile -- --scenario api-endpoint --allocations --against main
+```
+
+Read the total first. It is steadier than time, while a row can move to its caller when V8 inlines
+the function. And it is not time: fewer bytes are not always a faster request, so a change
+found here still has to be measured for speed. It sees JavaScript's heap and not uWS's buffers. The
+budgets CI enforces are `test:performance`'s, see above, this is for finding out who allocates.
+
 The settings are `benchmark/server.js`'s, the same ones `run.js` measures under: the ETag,
 `x-powered-by` and the declarative compiler are off on both arms, so what is measured is the
 framework doing the work rather than what a default application would pay.
