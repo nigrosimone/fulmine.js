@@ -17,7 +17,6 @@ const { Stats } = require("node:fs");
 
 const {
     removeDuplicateSlashes,
-    patternToRegex,
     needsConversionToRegex,
     canBeOptimized,
     normalizeType,
@@ -42,9 +41,9 @@ const {
     mtimeOf,
     contentTypeFor,
     memoizeByString,
-    pathsCanOverlap,
-    EMPTY_REGEX
+    pathsCanOverlap
 } = require("../../src/utils.js");
+const { patternToRegex, EMPTY_REGEX } = require("../../src/path-regex.js");
 
 test("escapeHtml escapes the five characters that would otherwise be markup", () => {
     assert.strictEqual(escapeHtml("<script>"), "&lt;script&gt;");

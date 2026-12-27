@@ -166,115 +166,163 @@ function analyze(fn) {
 
     // Every appearance of the three names is judged, nested functions included. An inner binding
     // that shadows one only makes this stricter, so no scope tracking is needed.
+    const names = { reqName, resName, nextName, errName };
     let mask = 0;
     walk(root.body, null, (node, parent) => {
-        if (mask & UNKNOWN) {
-            return;
-        }
-        // a member read off what a call returned: res.status(200).sendFile() is a sendFile on res,
-        // every chainable method returns res itself, so it is judged as one. Reading it off the
-        // call had let sendFile and redirect through, and a Range or an Accept then went unread
-        if (
-            node.type === "MemberExpression" &&
-            node.object.type === "CallExpression" &&
-            resName !== null &&
-            chainRoot(node.object) === resName
-        ) {
-            if (node.computed || !RES_OK.has(node.property.name)) {
-                mask |= UNKNOWN;
-            }
-            return;
-        }
-        if (node.type === "MemberExpression" && !node.computed && node.object.type === "Identifier") {
-            const owner = node.object.name;
-            if (owner !== reqName) {
-                return;
-            }
-            const member = node.property.name;
-            if (REQ_QUERY.has(member)) {
-                mask |= QUERY;
-            }
-            // an assignment, an update or a delete on the routing members re-enters dispatch
-            if (
-                REQ_NO_WRITE.has(member) &&
-                parent &&
-                ((parent.type === "AssignmentExpression" && parent.left === node) ||
-                    (parent.type === "UpdateExpression" && parent.argument === node) ||
-                    (parent.type === "UnaryExpression" && parent.operator === "delete" && parent.argument === node))
-            ) {
-                mask |= UNKNOWN;
-            }
-            return;
-        }
-        if (node.type !== "Identifier") {
-            return;
-        }
-        const name = node.name;
-        if (name === "eval" || name === "arguments") {
-            mask |= UNKNOWN;
-            return;
-        }
-        if (name !== reqName && name !== resName && name !== nextName) {
-            return;
-        }
-        // being renamed inside a member expression (req.query's `query`) is not a use
-        if (parent && parent.type === "MemberExpression" && parent.property === node && !parent.computed) {
-            return;
-        }
-        // a redeclaration as an inner parameter or variable name is not a use either
-        if (
-            parent &&
-            (((parent.type === "FunctionDeclaration" ||
-                parent.type === "FunctionExpression" ||
-                parent.type === "ArrowFunctionExpression") &&
-                parent.params.includes(node)) ||
-                (parent.type === "VariableDeclarator" && parent.id === node) ||
-                (parent.type === "Property" && parent.key === node && !parent.computed))
-        ) {
-            return;
-        }
-        if (name === nextName) {
-            // a direct next() call only, with an argument that cannot be the string "route"
-            if (!parent || parent.type !== "CallExpression" || parent.callee !== node) {
-                mask |= UNKNOWN;
-                return;
-            }
-            const args = parent.arguments;
-            if (args.length === 0) {
-                mask |= NEXT_PLAIN;
-                return;
-            }
-            const arg = args[0];
-            if (
-                args.length > 1 ||
-                (arg.type !== "NewExpression" &&
-                    arg.type !== "ObjectExpression" &&
-                    !(arg.type === "Literal" && typeof arg.value !== "string") &&
-                    !(arg.type === "Identifier" && arg.name === errName))
-            ) {
-                mask |= UNKNOWN;
-                return;
-            }
-            mask |= NEXT_ERROR;
-            return;
-        }
-        // const { body, params } = req reads those members and no other
-        if (name === reqName && parent?.type === "VariableDeclarator" && parent.id.type === "ObjectPattern") {
-            for (const property of parent.id.properties) {
-                const member = property.type === "Property" && !property.computed ? property.key.name : undefined;
-                mask |= REQ_OK.has(member) ? (REQ_QUERY.has(member) ? QUERY : 0) : UNKNOWN;
-            }
-            return;
-        }
-        if (!parent || parent.type !== "MemberExpression" || parent.object !== node || parent.computed) {
-            mask |= UNKNOWN;
-            return;
-        }
-        const member = parent.property.name;
-        if (name === reqName ? !REQ_OK.has(member) : !RES_OK.has(member)) {
-            mask |= UNKNOWN;
+        if (!(mask & UNKNOWN)) {
+            mask |= judgeNode(node, parent, names);
         }
     });
+    return mask;
+}
+
+/**
+ * What the handler calls its arguments, null for one it does not take. errName is null also when
+ * the handler may have put another value in it.
+ *
+ * @typedef {{reqName: string|null, resName: string|null, nextName: string|null, errName: string|null}} Names
+ */
+
+/**
+ * What one node adds to the verdict, 0 for nothing.
+ *
+ * @param {any} node
+ * @param {any} parent
+ * @param {Names} names
+ * @returns {number}
+ */
+function judgeNode(node, parent, names) {
+    if (node.type === "Identifier") {
+        return judgeIdentifier(node, parent, names);
+    }
+    if (node.type !== "MemberExpression") {
+        return 0;
+    }
+    // a member read off what a call returned: res.status(200).sendFile() is a sendFile on res,
+    // every chainable method returns res itself, so it is judged as one. Reading it off the
+    // call had let sendFile and redirect through, and a Range or an Accept then went unread
+    if (node.object.type === "CallExpression") {
+        const onRes = names.resName !== null && chainRoot(node.object) === names.resName;
+        return onRes && (node.computed || !RES_OK.has(node.property.name)) ? UNKNOWN : 0;
+    }
+    // req.x: which member it is. Whether it may be read at all is judged on the `req` in it
+    if (!node.computed && node.object.type === "Identifier" && node.object.name === names.reqName) {
+        const member = node.property.name;
+        const query = REQ_QUERY.has(member) ? QUERY : 0;
+        // an assignment, an update or a delete on the routing members re-enters dispatch
+        return REQ_NO_WRITE.has(member) && isWritten(node, parent) ? query | UNKNOWN : query;
+    }
+    return 0;
+}
+
+/**
+ * @param {any} node
+ * @param {any} parent
+ * @returns {boolean} whether the node is assigned, updated or deleted
+ */
+function isWritten(node, parent) {
+    switch (parent?.type) {
+        case "AssignmentExpression":
+            return parent.left === node;
+        case "UpdateExpression":
+            return parent.argument === node;
+        case "UnaryExpression":
+            return parent.operator === "delete" && parent.argument === node;
+        default:
+            return false;
+    }
+}
+
+/**
+ * @param {any} node
+ * @param {any} parent
+ * @returns {boolean} whether the identifier only names something: a member, an inner parameter, a variable, a key
+ */
+function isOnlyAName(node, parent) {
+    switch (parent?.type) {
+        case "MemberExpression":
+            return parent.property === node && !parent.computed;
+        case "FunctionDeclaration":
+        case "FunctionExpression":
+        case "ArrowFunctionExpression":
+            return parent.params.includes(node);
+        case "VariableDeclarator":
+            return parent.id === node;
+        case "Property":
+            return parent.key === node && !parent.computed;
+        default:
+            return false;
+    }
+}
+
+/**
+ * @param {any} node an identifier
+ * @param {any} parent
+ * @param {Names} names
+ * @returns {number}
+ */
+function judgeIdentifier(node, parent, names) {
+    const name = node.name;
+    if (name === "eval" || name === "arguments") {
+        return UNKNOWN;
+    }
+    const isReq = name === names.reqName;
+    if ((!isReq && name !== names.resName && name !== names.nextName) || isOnlyAName(node, parent)) {
+        return 0;
+    }
+    if (name === names.nextName) {
+        return judgeNext(node, parent, names.errName);
+    }
+    // const { body, params } = req reads those members and no other
+    if (isReq && parent?.type === "VariableDeclarator" && parent.id.type === "ObjectPattern") {
+        return judgeDestructuring(parent.id);
+    }
+    // anything but a plain member read hands the object to code this cannot follow
+    if (parent?.type !== "MemberExpression" || parent.object !== node || parent.computed) {
+        return UNKNOWN;
+    }
+    return (isReq ? REQ_OK : RES_OK).has(parent.property.name) ? 0 : UNKNOWN;
+}
+
+/**
+ * A direct next() call only, with an argument that cannot be the string "route".
+ *
+ * @param {any} node the identifier
+ * @param {any} parent
+ * @param {string|null} errName
+ * @returns {number}
+ */
+function judgeNext(node, parent, errName) {
+    if (parent?.type !== "CallExpression" || parent.callee !== node) {
+        return UNKNOWN;
+    }
+    const args = parent.arguments;
+    if (args.length === 0) {
+        return NEXT_PLAIN;
+    }
+    const arg = args[0];
+    const isError =
+        arg.type === "NewExpression" ||
+        arg.type === "ObjectExpression" ||
+        (arg.type === "Literal" && typeof arg.value !== "string") ||
+        (arg.type === "Identifier" && arg.name === errName);
+    return args.length === 1 && isError ? NEXT_ERROR : UNKNOWN;
+}
+
+/**
+ * @param {any} pattern the { ... } req is taken apart with
+ * @returns {number}
+ */
+function judgeDestructuring(pattern) {
+    let mask = 0;
+    for (const property of pattern.properties) {
+        const member = property.type === "Property" && !property.computed ? property.key.name : undefined;
+        if (!REQ_OK.has(member)) {
+            mask |= UNKNOWN;
+        } else if (REQ_QUERY.has(member)) {
+            mask |= QUERY;
+        }
+    }
     return mask;
 }
 

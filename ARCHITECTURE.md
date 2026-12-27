@@ -46,16 +46,17 @@ Entry and wiring
 
 Routing
 
-| file              | what it is                                                                      |
-| ----------------- | ------------------------------------------------------------------------------- |
-| `optimizer.js`    | decides which routes uWS can serve, builds their chains, registers them         |
-| `router-utils.js` | the pieces dispatch needs: guards, mount prefixes, param names, the error page  |
-| `walk.js`         | `Walk`, one walk of one router's table for one request. This is `next()`        |
-| `parse-query.js`  | the default query parser, node's `querystring` semantics on a null prototype    |
-| `declarative.js`  | reads a handler at startup and, when it can, compiles it into a response        |
-| `usage.js`        | reads a handler's source to prove it never touches headers or query             |
-| `utils.js`        | patterns to regex, path overlap, ETags, encoding negotiation, header validation |
-| `tracing.js`      | express's `express.router.request` TracingChannel, the same context as express  |
+| file              | what it is                                                                     |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `optimizer.js`    | decides which routes uWS can serve, builds their chains, registers them        |
+| `router-utils.js` | the pieces dispatch needs: guards, mount prefixes, param names, the error page |
+| `walk.js`         | `Walk`, one walk of one router's table for one request. This is `next()`       |
+| `path-regex.js`   | a path pattern to a regex, one method per token of path-to-regexp's syntax     |
+| `parse-query.js`  | the default query parser, node's `querystring` semantics on a null prototype   |
+| `declarative.js`  | reads a handler at startup and, when it can, compiles it into a response       |
+| `usage.js`        | reads a handler's source to prove it never touches headers or query            |
+| `utils.js`        | path overlap, ETags, encoding negotiation, header validation                   |
+| `tracing.js`      | express's `express.router.request` TracingChannel, the same context as express |
 
 Routes uWS serves directly
 

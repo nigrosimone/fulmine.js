@@ -17,7 +17,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-const { getPatternMeta, pathsCanOverlap, regexpGroupKeys, EMPTY_REGEX, UNREAD_PARAMS } = require("./utils.js");
+const { pathsCanOverlap, regexpGroupKeys, UNREAD_PARAMS } = require("./utils.js");
+const { getPatternMeta, EMPTY_REGEX } = require("./path-regex.js");
 const Response = require("./response.js");
 const Request = require("./request.js");
 const { METHODS } = require("http");

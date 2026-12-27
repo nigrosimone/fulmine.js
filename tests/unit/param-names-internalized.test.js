@@ -12,7 +12,8 @@ test("req.params names are internalized", { skip: otherRuntime }, () => {
     const src = path.join(__dirname, "..", "..", "src");
     const script = `
         const express = require(${JSON.stringify(path.join(src, "index.js"))});
-        const { patternToRegex, getPatternMeta, regexpGroupKeys } = require(${JSON.stringify(path.join(src, "utils.js"))});
+        const { regexpGroupKeys } = require(${JSON.stringify(path.join(src, "utils.js"))});
+        const { patternToRegex, getPatternMeta } = require(${JSON.stringify(path.join(src, "path-regex.js"))});
         const out = {};
         // every name twice, the second copy was the slow case
         const app = express();
