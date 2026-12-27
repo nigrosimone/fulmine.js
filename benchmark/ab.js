@@ -33,7 +33,14 @@
 
 const path = require("path");
 const autocannon = require("autocannon");
-const { startScenarioServer, waitForReady, stopScenarioServer, addWorktree, removeWorktree } = require("./harness.js");
+const {
+    startScenarioServer,
+    waitForReady,
+    stopScenarioServer,
+    addWorktree,
+    removeWorktree,
+    generatorThreads
+} = require("./harness.js");
 
 const BASELINE = { id: "fulmine", label: "baseline", port: 3100 };
 const CANDIDATE = { id: "fulmine", label: "candidate", port: 3101 };
@@ -230,12 +237,8 @@ async function main() {
     // own file. The command line still wins over both.
     const pipelining = Number(args.pipelining || (scenario.load && scenario.load.pipelining) || 10);
 
-    // One by default, the right number depends on the cores of the machine: compare --null with each.
-    // Every thread needs a connection of its own
-    const workers = args.workers === undefined ? 1 : Number(args.workers);
-    if (args.workers === true || !Number.isInteger(workers) || workers < 1 || workers > connections) {
-        throw new Error(`--workers takes a number of threads from 1 to the ${connections} connections, as --workers 2`);
-    }
+    // one by default, the right number depends on the cores of the machine: compare --null with each
+    const workers = generatorThreads(args.workers, connections) ?? 1;
 
     let baselineSrc = null;
     if (against) {

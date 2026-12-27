@@ -16,6 +16,11 @@ on:
                 type: choice
                 options: [tcp, unix-socket]
                 default: tcp
+            workers:
+                description: "Threads generating the load"
+                type: choice
+                options: ["1", "2", "3"]
+                default: "2"
 
 # read by default, and the job below asks for the two writes it really makes
 permissions:
@@ -78,7 +83,7 @@ jobs:
               env:
                   NODE_ENV: production
               run: |
-                  npm run benchmark:compare -- --duration 20 --output benchmark_summary.md \
+                  npm run benchmark:compare -- --duration 20 --workers ${{ inputs.workers || '2' }} --output benchmark_summary.md \
                       ${{ inputs.transport == 'unix-socket' && '--socket 1' || '' }}
 
             # what Bun, Deno and http.createServer(app) run, against node:http with a handler written
@@ -88,7 +93,7 @@ jobs:
               env:
                   NODE_ENV: production
               run: |
-                  npm run benchmark:compare -- --shim 1 --duration 20 --output benchmark_shim.md \
+                  npm run benchmark:compare -- --shim 1 --duration 20 --workers ${{ inputs.workers || '2' }} --output benchmark_shim.md \
                       ${{ inputs.transport == 'unix-socket' && '--socket 1' || '' }}
                   cat benchmark_shim.md >> benchmark_summary.md
 
