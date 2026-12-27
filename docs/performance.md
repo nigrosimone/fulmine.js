@@ -50,7 +50,6 @@ for hashing. A 5 MiB stream can hit the memory bandwidth limit. On a 76 KiB resp
 ### Reading the results
 
 - **Compare within a run.** The same code can serve 15k or 28k requests per second depending on which runner GitHub assigns. Every ratio here compares both frameworks on the same machine.
-- **Do not compare with the figures before 27 December 2026.** Until then one thread generated the load. It was enough for Express and ran out before Fulmine did, so most routing rows read lower. Two threads generate it now. Fulmine did not get faster that day, the measurement changed.
 - **Check the Node version.** Express got roughly 3× faster on routing between Node 22 and 24 thanks to changes in `node:http`. Servers using µWS saw little change. Older results can overstate the current gap.
 
 CI posts each run on its commit or pull request. See the [benchmark instructions](../benchmark/README.md)
