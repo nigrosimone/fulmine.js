@@ -142,7 +142,9 @@ for (const [group, names] of Object.entries(GROUPS)) {
 dates.sort();
 const day = (/** @type {string} */ iso) =>
     new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const period = `the last ${dates.length} CI runs on ${cpus.length} CPU types, ${day(dates[0])} to ${day(dates[dates.length - 1])}`;
+const [first, last] = [day(dates[0]), day(dates[dates.length - 1])];
+const when = first === last ? first : `${first} to ${last}`;
+const period = `the last ${dates.length} CI runs, with ${cpus.length} CPU types seen at least ${MIN_RUNS_PER_CPU} times, ${when}`;
 
 const one = (/** @type {number} */ n) => n.toFixed(1);
 /** @type {Record<string, (f: Figure) => string>} */
