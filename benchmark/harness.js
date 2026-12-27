@@ -191,7 +191,26 @@ function assertScenarioAnswers(framework, request) {
     });
 }
 
+/**
+ * What `--workers` asked for: the threads autocannon generates the load with.
+ *
+ * @param {string|true|undefined} value the option as parsed, undefined when it was not given
+ * @param {number} connections every thread needs one of its own
+ * @returns {number|undefined}
+ */
+function generatorThreads(value, connections) {
+    if (value === undefined) {
+        return undefined;
+    }
+    const threads = value === true ? NaN : Number(value);
+    if (!Number.isInteger(threads) || threads < 1 || threads > connections) {
+        throw new Error(`--workers takes a number of threads from 1 to the ${connections} connections, as --workers 2`);
+    }
+    return threads;
+}
+
 module.exports = {
+    generatorThreads,
     startScenarioServer,
     waitForReady,
     stopScenarioServer,

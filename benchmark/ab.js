@@ -12,6 +12,7 @@
 //   node benchmark/ab.js --against main --no-control   # the change alone, not a result on its own
 //   node benchmark/ab.js --null                 # same code both sides, to see the noise floor
 //   node benchmark/ab.js --against main --pipelining 1   # one request per connection at a time
+//   node benchmark/ab.js --against main --workers 2   # two threads generating the load
 //   node benchmark/ab.js --null --node-options "--max-semi-space-size=32"   # a node flag, one arm only
 //   node benchmark/ab.js --against main --shim   # both served through http.createServer(app)
 //
@@ -27,11 +28,19 @@
 // Requests are pipelined by default, which is not the shape of ordinary traffic but is the only
 // way this measures the server. autocannon is a single JS thread and runs out before either arm
 // does, so with one request in flight per connection both arms report the load generator's ceiling
-// and every ratio comes back 1.00 whatever the change was worth.
+// and every ratio comes back 1.00 whatever the change was worth. On a fast route pipelining is not
+// always enough: --workers gives autocannon more threads, see benchmark/README.md.
 
 const path = require("path");
 const autocannon = require("autocannon");
-const { startScenarioServer, waitForReady, stopScenarioServer, addWorktree, removeWorktree } = require("./harness.js");
+const {
+    startScenarioServer,
+    waitForReady,
+    stopScenarioServer,
+    addWorktree,
+    removeWorktree,
+    generatorThreads
+} = require("./harness.js");
 
 const BASELINE = { id: "fulmine", label: "baseline", port: 3100 };
 const CANDIDATE = { id: "fulmine", label: "candidate", port: 3101 };
@@ -59,7 +68,8 @@ function parseArgs(argv) {
     return args;
 }
 
-async function load(framework, scenario, request, durationSeconds, connections, pipelining) {
+async function load(framework, request, run) {
+    const { durationSeconds, connections, pipelining, workers } = run;
     const result = await autocannon({
         url: `http://127.0.0.1:${framework.port}${request.path}`,
         method: request.method,
@@ -67,6 +77,8 @@ async function load(framework, scenario, request, durationSeconds, connections, 
         body: request.body ?? undefined,
         connections,
         pipelining,
+        // one is autocannon in this process, as without the option: workers: 1 would move it to a thread
+        workers: workers > 1 ? workers : undefined,
         duration: durationSeconds,
         timeout: 30
     });
@@ -98,11 +110,12 @@ function resolveRequest(scenario) {
  * Two servers, the load alternating between them, and the median of the per-round ratios.
  *
  * @param {string|null} baselineSrc the other revision's entry, or null for the working tree itself
- * @param {object} run scenario, request, rounds, durationSeconds, connections, pipelining, nodeOptions
+ * @param {object} run scenarioName, request, rounds, durationSeconds, connections, pipelining, workers,
+ *   nodeOptions
  * @returns {Promise<{median: number, ratios: number[]}>} ratios sorted
  */
 async function measure(baselineSrc, run) {
-    const { scenario, scenarioName, request, rounds, durationSeconds, connections, pipelining, nodeOptions } = run;
+    const { scenarioName, request, rounds, nodeOptions } = run;
     const arms = [
         { framework: BASELINE, src: baselineSrc },
         { framework: CANDIDATE, src: null }
@@ -131,8 +144,8 @@ async function measure(baselineSrc, run) {
         const WARMUP_ROUNDS = 2;
         for (let i = 0; i < WARMUP_ROUNDS; i++) {
             process.stdout.write(`warmup ${i + 1}/${WARMUP_ROUNDS} (not recorded)\n`);
-            await load(BASELINE, scenario, request, durationSeconds, connections, pipelining);
-            await load(CANDIDATE, scenario, request, durationSeconds, connections, pipelining);
+            await load(BASELINE, request, run);
+            await load(CANDIDATE, request, run);
         }
 
         const ratios = [];
@@ -143,8 +156,8 @@ async function measure(baselineSrc, run) {
             const first = baselineFirst ? BASELINE : CANDIDATE;
             const second = baselineFirst ? CANDIDATE : BASELINE;
 
-            const firstReq = await load(first, scenario, request, durationSeconds, connections, pipelining);
-            const secondReq = await load(second, scenario, request, durationSeconds, connections, pipelining);
+            const firstReq = await load(first, request, run);
+            const secondReq = await load(second, request, run);
 
             const baseline = baselineFirst ? firstReq : secondReq;
             const candidate = baselineFirst ? secondReq : firstReq;
@@ -224,6 +237,9 @@ async function main() {
     // own file. The command line still wins over both.
     const pipelining = Number(args.pipelining || (scenario.load && scenario.load.pipelining) || 10);
 
+    // one by default, the right number depends on the cores of the machine: compare --null with each
+    const workers = generatorThreads(args.workers, connections) ?? 1;
+
     let baselineSrc = null;
     if (against) {
         process.stdout.write(`Checking out ${against} beside the working tree\n`);
@@ -235,10 +251,11 @@ async function main() {
         process.stdout.write(`candidate node options: ${nodeOptions}\n`);
     }
     process.stdout.write(
-        `${scenario.name}: ${label}, ${rounds} rounds of ${durationSeconds}s at ${connections} connections, pipelining ${pipelining}\n\n`
+        `${scenario.name}: ${label}, ${rounds} rounds of ${durationSeconds}s at ${connections} connections, pipelining ${pipelining}` +
+            `${workers > 1 ? `, ${workers} generator threads` : ""}\n\n`
     );
 
-    const run = { scenario, scenarioName, request, rounds, durationSeconds, connections, pipelining, nodeOptions };
+    const run = { scenarioName, request, rounds, durationSeconds, connections, pipelining, workers, nodeOptions };
     try {
         if (against && !args["no-control"]) {
             process.stdout.write("control: working tree against itself, the noise floor of this sitting\n\n");
