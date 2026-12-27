@@ -136,6 +136,27 @@ async function main() {
     // be no use: --cpu-prof and the profiler both write on a clean exit, and a killed process on
     // Windows leaves nothing behind at all.
     const profiler = process.env.PROFILE_OUT ? new (require("inspector").Session)() : null;
+    const allocations = process.env.PROFILE_KIND === "allocations";
+
+    /** @param {() => void} done */
+    function startProfile(done) {
+        if (!allocations) {
+            /** @type {any} */ (profiler).post("Profiler.start", done);
+            return;
+        }
+        // What the collector has already taken is counted too: nearly everything a request allocates
+        // is dead by the end of the round, and the default reports only what survived. One sample
+        // every 8KB on average, the round is long enough for that and the profile stays small
+        /** @type {any} */ (profiler).post(
+            "HeapProfiler.startSampling",
+            {
+                samplingInterval: 8192,
+                includeObjectsCollectedByMajorGC: true,
+                includeObjectsCollectedByMinorGC: true
+            },
+            done
+        );
+    }
 
     let server;
     if (frameworkName === "node-http") {
@@ -178,7 +199,7 @@ async function main() {
             // same run, which is what makes a function worth a few microseconds a request come out
             // as a number rather than as quantisation.
             profiler.post("Profiler.setSamplingInterval", { interval: 100 }, () => {
-                profiler.post("Profiler.start", () => {
+                startProfile(() => {
                     process.stdout.write(`ready:${frameworkName}:${scenarioName}:${port}\n`);
                 });
             });
@@ -195,9 +216,10 @@ async function main() {
         if (message.cmd === "exit") {
             process.exit(0);
         }
-        profiler.post("Profiler.stop", (err, result) => {
-            fs.writeFileSync(message.out, JSON.stringify(result.profile));
-            profiler.post("Profiler.start", () => {
+        profiler.post(allocations ? "HeapProfiler.stopSampling" : "Profiler.stop", (err, result) => {
+            // the allocation profile is read from its tree, the list of samples only repeats it
+            fs.writeFileSync(message.out, JSON.stringify(allocations ? { head: result.profile.head } : result.profile));
+            startProfile(() => {
                 /** @type {any} */ (process).send({ cut: message.out });
             });
         });
