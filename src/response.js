@@ -670,7 +670,9 @@ module.exports = class Response extends LazyWritable {
         const connection = headers["connection"];
         // length first: the value is nearly always "keep-alive", which paid a lowercase per response
         const closing =
-            typeof connection === "string" && connection.length === 5 && connection.toLowerCase() === "close";
+            typeof connection === "string" &&
+            connection.length === "close".length &&
+            connection.toLowerCase() === "close";
         // the node shim writes a line with node's appendHeader, that refuses the CRLF of a join
         const joins = res._nodeRes === undefined;
         // lines not written yet: the first two apart, from the third on in joined

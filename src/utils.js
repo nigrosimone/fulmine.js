@@ -1241,7 +1241,7 @@ function validateHeaderValue(name, value) {
     if (
         KNOWN_HEADER_VALUES.size < 512 &&
         value.length <= 1024 &&
-        !(name.length === 10 && name.toLowerCase() === "set-cookie")
+        !(name.length === "set-cookie".length && name.toLowerCase() === "set-cookie")
     ) {
         KNOWN_HEADER_VALUES.add(value);
     }
