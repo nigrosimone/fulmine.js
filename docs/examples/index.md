@@ -1,6 +1,6 @@
 ---
 pageClass: fm-examples
-description: "Runnable examples of what fulmine.js does beyond Express: cluster, WebSockets, socket.io, MCP, compression, pre-compressed static files, HTTPS, PROXY protocol, tracing."
+description: "Runnable Fulmine.js examples beyond Express: cluster, WebSockets, socket.io, MCP, compression, static files, HTTPS, PROXY protocol, tracing."
 ---
 
 # Examples

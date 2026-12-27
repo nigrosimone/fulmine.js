@@ -1,5 +1,5 @@
 ---
-description: Run Medusa, Bull Board, Parse Server, Keystone 6 and Feathers on Fulmine.js. What changes in each, the override for Medusa and Keystone, the LiveQuery adapter for Parse, socket.io for Feathers.
+description: "Run Medusa, Bull Board, Parse Server, Keystone 6 and Feathers on Fulmine.js: what changes in each one, with the overrides and adapters they need."
 ---
 
 # Medusa, Bull Board, Parse Server, Keystone and Feathers
