@@ -17,7 +17,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-const { getPatternMeta, pathsCanOverlap, regexpGroupKeys, EMPTY_REGEX, UNREAD_PARAMS } = require("./utils.js");
+const { pathsCanOverlap, regexpGroupKeys, UNREAD_PARAMS } = require("./utils.js");
+const { getPatternMeta, EMPTY_REGEX } = require("./path-regex.js");
 const Response = require("./response.js");
 const Request = require("./request.js");
 const { METHODS } = require("http");
@@ -26,13 +27,17 @@ const { callbackUsage } = require("./usage.js");
 const { bodyAbortedError } = require("./body-parser.js");
 const { isAsciiTarget } = require("./request-utils.js");
 
+// The types of the routing files: nothing runs here, the type checker and the editor read them.
+
 /** @typedef {import("./walk.js")} Walk */
 /** @typedef {import("./router.js")} Router */
+
 /**
  * One entry of a router's table as createRoute builds it, loose: the optimizer hangs more fields
  * on it after registration.
  * @typedef {any} RouteEntry
  */
+
 /**
  * The constants every request to a literal registration shares, see nativePreset.
  * @typedef {object} NativePreset
@@ -45,9 +50,10 @@ const { isAsciiTarget } = require("./request-utils.js");
  * @property {boolean} skipHeaders taken back by a middleware added after listen, see _skipPresets
  * @property {boolean} skipQuery the same, for the query
  */
+
 /**
  * Where a granted header skip lives: the preset for a literal registration, a holder of its own
- * for a parameterised one, see makeHandler in optimizer.js.
+ * for a parameterised one, see holderWith in optimizer.js.
  * @typedef {object} SkipHolder
  * @property {boolean} skipHeaders
  * @property {boolean} skipQuery
@@ -55,18 +61,22 @@ const { isAsciiTarget } = require("./request-utils.js");
  * @property {boolean} isOptions
  * @property {boolean} isHead
  */
+
 /**
  * An earlier registration a mount is guarded by, see guardsInside.
  * @typedef {{path: string, use: boolean, method: string, all: boolean, params: boolean}} MountGuard
  */
+
 /**
  * What a layer's matcher answers, path-to-regexp's match() as router 2 calls it.
  * @typedef {{path: string, params: Record<string, unknown>}|false} LayerMatch
  */
+
 /**
  * What Layer#match answers, as router 2.3: the values of this match, nothing kept on the layer.
  * @typedef {{params: Record<string, unknown>, path: string, keys: string[], pattern: unknown}|false} LayerResult
  */
+
 /**
  * A websocket registration, kept until listen() hands it to µWS.
  * @typedef {{path: string, behavior: Record<string, unknown>, owner: Router}} WsRoute

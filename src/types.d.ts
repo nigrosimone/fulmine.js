@@ -224,19 +224,6 @@ declare module "fulmine.js" {
          */
         export const uWS: UwsModule;
 
-        /**
-         * The query, the body and the response of an `app.uws()` route, each one call away. Plain
-         * functions over µWS's own `res` and `req`, so the route stays raw and pays for what it
-         * calls. `query` and `compressor().negotiate` read `req`, so before the handler returns.
-         *
-         * ```ts
-         * const { query, readText, send } = express.uwsUtils;
-         * app.uws.post("/sum", (res, req) => {
-         *     const { a } = query(req);
-         *     readText(res, (body) => send(res, 200, null, a + body));
-         * });
-         * ```
-         */
         /** What app.uwsLite() takes. */
         export interface LiteOptions {
             /**
@@ -311,6 +298,19 @@ declare module "fulmine.js" {
         /** (req, res, next), or (err, req, res, next) for an error. Express middleware works if it needs only this surface. */
         export type LiteMiddleware = (a: any, b: any, c: any, d?: any) => unknown;
 
+        /**
+         * The query, the body and the response of an `app.uws()` route, each one call away. Plain
+         * functions over µWS's own `res` and `req`, so the route stays raw and pays for what it
+         * calls. `query` and `compressor().negotiate` read `req`, so before the handler returns.
+         *
+         * ```ts
+         * const { query, readText, send } = express.uwsUtils;
+         * app.uws.post("/sum", (res, req) => {
+         *     const { a } = query(req);
+         *     readText(res, (body) => send(res, 200, null, a + body));
+         * });
+         * ```
+         */
         export const uwsUtils: {
             query(req: uWS.HttpRequest): Record<string, string | string[]>;
             guard<T extends uWS.HttpResponse>(res: T): T;

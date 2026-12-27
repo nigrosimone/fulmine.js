@@ -18,8 +18,6 @@ limitations under the License.
 */
 
 const {
-    patternToRegex,
-    getPatternMeta,
     decodeParam,
     needsConversionToRegex,
     canBeOptimizedWithParams,
@@ -29,9 +27,9 @@ const {
     UNREAD_PARAMS,
     UNREAD_PLAIN_PARAMS,
     headersSentError,
-    EMPTY_REGEX,
     settingsEpoch
 } = require("./utils.js");
+const { patternToRegex, getPatternMeta, EMPTY_REGEX } = require("./path-regex.js");
 const Response = require("./response.js");
 const Request = require("./request.js");
 const Route = require("./route.js");
@@ -1114,7 +1112,7 @@ module.exports = class Router extends EventEmitter {
     }
 
     /**
-     * @param {import("./utils.js").PathRegExp} pattern
+     * @param {RegExp} pattern
      * @param {string} path
      */
     _extractParams(pattern, path) {

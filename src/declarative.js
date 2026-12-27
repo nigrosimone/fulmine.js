@@ -25,6 +25,45 @@ const statuses = require("statuses");
 /** @typedef {import("./application.js").Application} Application */
 /** @typedef {import("./router.js")} Router */
 
+/**
+ * One piece of a compiled body: text, or the name of a query or path value uWS copies in. The
+ * value is loose because a literal's is kept as it is.
+ *
+ * @typedef {{type: "text"|"query"|"params", value: any}} BodyPart
+ */
+
+/**
+ * What readParamNames found: the two parameter names, and what a destructured req bound.
+ * @typedef {object} ParamNames
+ * @property {string} req
+ * @property {string} res
+ * @property {string|undefined} queryName
+ * @property {string|undefined} paramsName
+ * @property {Binding[]} queries
+ * @property {Binding[]} params
+ */
+
+/**
+ * One name a destructured req.query or req.params bound, with the key it stands for: the same
+ * word in `{ id }`, two after a minifier has been through (`{ id: c }`).
+ * @typedef {object} Binding
+ * @property {string} local
+ * @property {string} key
+ */
+
+/**
+ * What a handler answers, read out of its source.
+ *
+ * @typedef {{
+ *   statusCode: number,
+ *   sendStatusUsed: boolean,
+ *   headers: [string, string][],
+ *   body: BodyPart[],
+ *   sendUsed: boolean,
+ *   bodyFromSend: boolean
+ * }} Answer
+ */
+
 const allowedResMethods = new Set([
     "set",
     "header",
@@ -221,6 +260,91 @@ function setIn(headers, header, value) {
 }
 
 /**
+ * @param {[string, string][]} headers
+ * @param {string} name lowercase
+ * @returns {[string, string]|undefined} the first entry of that name
+ */
+function entryOf(headers, name) {
+    return headers.find((entry) => String(entry[0]).toLowerCase() === name);
+}
+
+/**
+ * The headers one set, header, setHeader, type or contentType call writes; null when one is not a
+ * literal. type() is set("content-type") after a lookup, set() also takes an object, setHeader is
+ * node's and takes only strings.
+ *
+ * @param {string} method
+ * @param {any[]} args
+ * @returns {[string, string][]|null}
+ */
+function readPairs(method, args) {
+    if (method === "type" || method === "contentType") {
+        return args[0].type === "Literal" ? [["content-type", typeValueOf(String(args[0].value))]] : null;
+    }
+    if (args.length !== 1 || method === "setHeader") {
+        // String(): uWS's writeHeader refuses a number
+        return args[0].type === "Literal" && args[1]?.type === "Literal"
+            ? [[args[0].value, String(args[1].value)]]
+            : null;
+    }
+    if (args[0].type !== "ObjectExpression") {
+        return null;
+    }
+    /** @type {[string, string][]} */
+    const pairs = [];
+    for (const property of args[0].properties) {
+        const key = literalKeyOf(property);
+        if (key === null || property.value.type !== "Literal") {
+            return null;
+        }
+        pairs.push([key, String(property.value.value)]);
+    }
+    return pairs;
+}
+
+/**
+ * Whether a compiled response can carry the header. A name or value setHeader refuses is an error
+ * page, and with a transfer-encoding the ordinary path frames through write() where a compiled
+ * response is one end() with a length, see Response#writeHeaders.
+ *
+ * @param {string} header
+ * @param {string} value
+ * @returns {boolean}
+ */
+function canCarry(header, value) {
+    return String(header).toLowerCase() !== "transfer-encoding" && headerIsWritable(String(header), value);
+}
+
+/**
+ * Runs one header-setting call on the list.
+ *
+ * @param {string} method
+ * @param {any[]} args
+ * @param {[string, string][]} headers written to
+ * @returns {boolean} false when it is left to the ordinary path
+ */
+function applySet(method, args, headers) {
+    const pairs = readPairs(method, args);
+    if (pairs === null) {
+        return false;
+    }
+    for (const [header, written] of pairs) {
+        /** @type {string|false} */
+        let value = written;
+        // res.set resolves a content-type through the mime database, setHeader does not
+        if (method !== "setHeader" && String(header).toLowerCase() === "content-type") {
+            value = contentTypeSet(String(value));
+        }
+        // false is what res.set stores for a type it does not know, and the body method picks one
+        if (value === false || !canCarry(header, value)) {
+            return false;
+        }
+        setIn(headers, header, value);
+    }
+    return true;
+}
+
+/**
  * The status and the headers the calls set, in first-written order; null when one is not a
  * literal this can read.
  *
@@ -234,283 +358,293 @@ function readStatusAndHeaders(callExprs, headers) {
     let sendStatusUsed = false;
     for (const call of callExprs) {
         if (call.obj.propertyName === "status") {
-            const args = call.arguments;
-            if (args[0].type !== "Literal") {
+            if (call.arguments[0].type !== "Literal") {
                 return null;
             }
-            statusCode = args[0].value;
+            statusCode = call.arguments[0].value;
         }
     }
 
     for (const call of callExprs) {
-        const method = call.obj.propertyName;
         const args = call.arguments;
-        const isType = method === "type" || method === "contentType";
-        if (method === "header" || method === "setHeader" || method === "set" || isType) {
-            // type() is set("content-type") after a lookup; set() also takes an object; setHeader
-            // is node's and takes only strings
-            let pairs;
-            if (isType) {
+        switch (call.obj.propertyName) {
+            case "set":
+            case "header":
+            case "setHeader":
+            case "type":
+            case "contentType":
+                if (!applySet(call.obj.propertyName, args, headers)) {
+                    return null;
+                }
+                break;
+            case "append":
+                if (args[0].type !== "Literal" || args[1].type !== "Literal") {
+                    return null;
+                }
+                if (!canCarry(args[0].value, String(args[1].value))) {
+                    return null;
+                }
+                headers.push([args[0].value, String(args[1].value)]);
+                break;
+            case "sendStatus":
                 if (args[0].type !== "Literal") {
                     return null;
                 }
-                pairs = [["content-type", typeValueOf(String(args[0].value))]];
-            } else if (args.length === 1 && method !== "setHeader") {
-                if (args[0].type !== "ObjectExpression") {
-                    return null;
+                statusCode = args[0].value;
+                sendStatusUsed = true;
+                // sendStatus is type("txt") then send, over a type set before it (a fuzz divergence)
+                if (entryOf(headers, "content-type")) {
+                    setIn(headers, "content-type", "text/plain; charset=utf-8");
                 }
-                pairs = [];
-                for (const property of args[0].properties) {
-                    const key = literalKeyOf(property);
-                    if (key === null || property.value.type !== "Literal") {
-                        return null;
-                    }
-                    pairs.push([key, String(property.value.value)]);
-                }
-            } else {
-                if (args[0].type !== "Literal" || args[1]?.type !== "Literal") {
-                    return null;
-                }
-                // String(): uWS's writeHeader refuses a number
-                pairs = [[args[0].value, String(args[1].value)]];
-            }
-
-            for (let [header, value] of pairs) {
-                const name = String(header).toLowerCase();
-                // a chunked framing the handler asked for: a compiled response is one end() with a
-                // length, the ordinary path frames it through write(), see Response#writeHeaders
-                if (name === "transfer-encoding") {
-                    return null;
-                }
-                // res.set resolves a content-type through the mime database, setHeader does not
-                if (method !== "setHeader" && name === "content-type") {
-                    const resolved = contentTypeSet(String(value));
-                    if (resolved === false) {
-                        // res.set stores false and the body method picks a type: left to the ordinary path
-                        return null;
-                    }
-                    value = resolved;
-                }
-                // a name or value setHeader refuses is an error page, left to the ordinary path
-                if (!headerIsWritable(String(header), value)) {
-                    return null;
-                }
-                setIn(headers, header, value);
-            }
-        } else if (method === "append") {
-            if (args[0].type !== "Literal" || args[1].type !== "Literal") {
-                return null;
-            }
-            if (String(args[0].value).toLowerCase() === "transfer-encoding") {
-                return null;
-            }
-            if (!headerIsWritable(String(args[0].value), String(args[1].value))) {
-                return null;
-            }
-            headers.push([args[0].value, String(args[1].value)]);
-        } else if (method === "sendStatus") {
-            if (args[0].type !== "Literal") {
-                return null;
-            }
-            statusCode = args[0].value;
-            sendStatusUsed = true;
-            // sendStatus is type("txt") then send, over a type set before it (a fuzz divergence)
-            if (headers.some((entry) => String(entry[0]).toLowerCase() === "content-type")) {
-                setIn(headers, "content-type", "text/plain; charset=utf-8");
-            }
         }
     }
     return { statusCode, sendStatusUsed };
 }
 
+/** @param {any} value @returns {BodyPart} */
+const text = (value) => ({ type: "text", value });
+
 /**
- * The body parts the calls write, into `body`, and the content-type they imply, into `headers`;
- * null when a call writes something this cannot read.
+ * The body as JSON, as res.json writes it under the application's settings.
+ *
+ * @param {any} arg
+ * @param {Application|Router} app
+ * @returns {BodyPart[]|null} null with a replacer function, which runs per response
+ */
+function readJson(arg, app) {
+    const replacer = app.get("json replacer");
+    if (typeof replacer !== "undefined" && typeof replacer !== "string") {
+        return null;
+    }
+    return [text(stringify(literalValue(arg), replacer, app.get("json spaces"), app.get("json escape")))];
+}
+
+/**
+ * @param {any} arg
+ * @param {boolean} isEnd whether it is given to end() rather than send()
+ * @returns {BodyPart[]|null}
+ */
+function readLiteral(arg, isEnd) {
+    const value = arg.value;
+    // a bigint throws in Express and a regex is sent as JSON, left to the ordinary path
+    if (typeof value === "number" || typeof value === "bigint" || "regex" in arg) {
+        return null;
+    }
+    // node takes a string or null; true throws and false writes nothing
+    if (isEnd && typeof value !== "string" && value !== null) {
+        return null;
+    }
+    return [text(value === null ? "" : value)];
+}
+
+/**
+ * One ${...} of a template: query.x, req.query.x, or the local a destructuring bound.
+ *
+ * @param {any} expr
+ * @param {Binding[]} queries
+ * @param {Binding[]} params
+ * @returns {BodyPart|null}
+ */
+function readInterpolation(expr, queries, params) {
+    if (expr.type === "Identifier") {
+        // the key, not the local name: a minifier renames the local and uWS would be asked for a
+        // parameter that does not exist
+        const query = queries.find((binding) => binding.local === expr.name);
+        if (query) {
+            return { type: "query", value: query.key };
+        }
+        const param = params.find((binding) => binding.local === expr.name);
+        return param ? { type: "params", value: param.key } : null;
+    }
+    if (expr.type !== "MemberExpression") {
+        return null;
+    }
+    const source = expr.object.type === "MemberExpression" ? expr.object.property : expr.object;
+    if (source.type !== "Identifier" || (source.name !== "params" && source.name !== "query")) {
+        return null;
+    }
+    return { type: source.name, value: expr.property.name };
+}
+
+/**
+ * @param {any} arg
+ * @param {Binding[]} queries
+ * @param {Binding[]} params
+ * @returns {BodyPart[]|null}
+ */
+function readTemplate(arg, queries, params) {
+    const parts = [];
+    for (const expr of [...arg.quasis, ...arg.expressions].sort((a, b) => a.start - b.start)) {
+        const part =
+            expr.type === "TemplateElement" ? text(expr.value.cooked) : readInterpolation(expr, queries, params);
+        if (part === null) {
+            return null;
+        }
+        parts.push(part);
+    }
+    return parts;
+}
+
+/**
+ * req.query.x or req.params.x as the whole body.
+ *
+ * @param {any} arg
+ * @returns {BodyPart[]|null}
+ */
+function readRequestValue(arg) {
+    const source = arg.object.property;
+    if (source?.type !== "Identifier" || (source.name !== "query" && source.name !== "params")) {
+        return null;
+    }
+    return [{ type: source.name, value: arg.property.name }];
+}
+
+/**
+ * A chain of +, each of which has to be a concatenation: 1 + 2 + " items" is "3 items", not
+ * "12 items".
+ *
+ * @param {any} arg
+ * @returns {BodyPart[]|null}
+ */
+function readConcatenation(arg) {
+    /** @type {any[]} the operands, left to right */
+    const operands = [];
+    let node = arg;
+    while (node.type === "BinaryExpression") {
+        if (node.operator !== "+") {
+            return null;
+        }
+        operands.unshift(node.right);
+        node = node.left;
+    }
+    operands.unshift(node);
+
+    /** @type {BodyPart[]} */
+    const parts = [];
+    let isString = false;
+    for (const operand of operands) {
+        const source = operand.type === "MemberExpression" ? operand.object.property?.name : undefined;
+        const fromRequest =
+            (source === "query" || source === "params") && !operand.computed && operand.property.type === "Identifier";
+        if (!fromRequest && operand.type !== "Literal") {
+            return null;
+        }
+        // a request value is a string
+        const string = fromRequest || typeof operand.value === "string";
+        if (parts.length > 0 && !isString && !string) {
+            return null;
+        }
+        isString ||= string;
+        parts.push(fromRequest ? { type: source, value: operand.property.name } : text(operand.value));
+    }
+    return parts;
+}
+
+/**
+ * What the argument of send() or end() writes, null for a shape this cannot read.
+ *
+ * @param {any} arg
+ * @param {boolean} isEnd
+ * @param {Application|Router} app
+ * @param {Binding[]} queries
+ * @param {Binding[]} params
+ * @returns {BodyPart[]|null}
+ */
+function readArgument(arg, isEnd, app, queries, params) {
+    switch (arg.type) {
+        case "Literal":
+            return readLiteral(arg, isEnd);
+        case "TemplateLiteral":
+            return readTemplate(arg, queries, params);
+        case "MemberExpression":
+            return readRequestValue(arg);
+        case "BinaryExpression":
+            return readConcatenation(arg);
+        case "ObjectExpression":
+            return isEnd ? null : readJson(arg, app);
+        default:
+            return null;
+    }
+}
+
+/**
+ * The content-type send() picks from its argument: a set type wins, as Express, and gets the
+ * charset. send(null) chooses none.
+ *
+ * @param {any} arg
+ * @param {[string, string][]} headers written to
+ */
+function typeForSend(arg, headers) {
+    if (arg.type === "Literal" && arg.value === null) {
+        return;
+    }
+    const existing = entryOf(headers, "content-type");
+    if (existing) {
+        // express 5.3 adds the charset in the string case of its switch only, see send()
+        existing[1] = withUtf8Charset(String(existing[1]));
+        return;
+    }
+    const isJson = arg.type === "ObjectExpression" || (arg.type === "Literal" && typeof arg.value === "boolean");
+    headers.push(["content-type", isJson ? "application/json; charset=utf-8" : "text/html; charset=utf-8"]);
+}
+
+/**
+ * res.json: it sets a type only when none was chosen, then send adds the charset.
+ *
+ * @param {any} arg
+ * @param {[string, string][]} headers written to
+ * @param {Application|Router} app
+ * @returns {BodyPart[]|null} null with no argument, which is left to the ordinary path
+ */
+function readJsonCall(arg, headers, app) {
+    if (!arg) {
+        return null;
+    }
+    const existing = entryOf(headers, "content-type");
+    if (existing) {
+        existing[1] = withUtf8Charset(String(existing[1]));
+    } else {
+        headers.push(["content-type", "application/json; charset=utf-8"]);
+    }
+    return readJson(arg, app);
+}
+
+/**
+ * The parts the one body call writes, and the content-type they imply, into `headers`; null when
+ * there is more than one such call or it writes something this cannot read.
  *
  * @param {any[]} callExprs the res calls in run order
  * @param {[string, string][]} headers written to
- * @param {any[]} body written to, a literal's value kept as it is
  * @param {Application|Router} app for the json settings
  * @param {Binding[]} queries what a destructured req.query bound
  * @param {Binding[]} params what a destructured req.params bound
- * @returns {{sendUsed: boolean, bodyFromSend: boolean}|null}
+ * @returns {{body: BodyPart[], sendUsed: boolean, bodyFromSend: boolean}|null}
  */
-function readBody(callExprs, headers, body, app, queries, params) {
-    let sendUsed = false;
-    // only send() gets an ETag, end() is node's
-    let bodyFromSend = false;
-    for (const call of callExprs) {
-        if (bodyMethods.has(call.obj.propertyName)) {
-            if (sendUsed) {
-                return null;
-            }
-            if (call.obj.propertyName !== "end") {
-                bodyFromSend = true;
-            }
-            // res.end(data, encoding) and res.end(data, cb) cannot be stood for
-            if (call.arguments.length > 1) {
-                return null;
-            }
-            const arg = call.arguments[0];
-
-            if (call.obj.propertyName === "json") {
-                // res.json() with no argument is left to the ordinary path
-                if (!arg) {
-                    return null;
-                }
-                // a replacer function runs per response
-                const replacer = app.get("json replacer");
-                if (typeof replacer !== "undefined" && typeof replacer !== "string") {
-                    return null;
-                }
-                // json sets a type only when none was chosen, then send adds the charset
-                const existing = headers.find((header) => header[0].toLowerCase() === "content-type");
-                if (existing) {
-                    existing[1] = withUtf8Charset(String(existing[1]));
-                } else {
-                    headers.push(["content-type", "application/json; charset=utf-8"]);
-                }
-                body.push({
-                    type: "text",
-                    value: stringify(literalValue(arg), replacer, app.get("json spaces"), app.get("json escape"))
-                });
-                sendUsed = true;
-                continue;
-            }
-
-            if (call.obj.propertyName === "send" && arg) {
-                // the content-type from the body, before it is read: a set type wins, as Express
-                const isJsonBody =
-                    arg.type === "ObjectExpression" || (arg.type === "Literal" && typeof arg.value === "boolean");
-                const isNullBody = arg.type === "Literal" && arg.value === null;
-                const existing = headers.find((header) => header[0].toLowerCase() === "content-type");
-                if (!existing) {
-                    if (isJsonBody) {
-                        headers.push(["content-type", "application/json; charset=utf-8"]);
-                    } else if (!isNullBody) {
-                        // send(null) chooses no type
-                        headers.push(["content-type", "text/html; charset=utf-8"]);
-                    }
-                } else if (!isNullBody) {
-                    // express 5.3 adds the charset in the string case of its switch only, see send()
-                    existing[1] = withUtf8Charset(String(existing[1]));
-                }
-            }
-            if (arg) {
-                if (arg.type === "Literal") {
-                    // a bigint throws in Express and a regex is sent as JSON, left to the ordinary path
-                    if (typeof arg.value === "number" || typeof arg.value === "bigint" || "regex" in arg) {
-                        return null;
-                    }
-                    // node takes a string or null; true throws and false writes nothing
-                    if (call.obj.propertyName === "end" && typeof arg.value !== "string" && arg.value !== null) {
-                        return null;
-                    }
-                    const val = arg.value === null ? "" : arg.value;
-                    body.push({ type: "text", value: val });
-                } else if (arg.type === "TemplateLiteral") {
-                    const exprs = [...arg.quasis, ...arg.expressions].sort((a, b) => a.start - b.start);
-                    for (const expr of exprs) {
-                        if (expr.type === "TemplateElement") {
-                            body.push({ type: "text", value: expr.value.cooked });
-                        } else if (expr.type === "MemberExpression") {
-                            const obj = expr.object;
-                            let type;
-                            if (obj.type === "MemberExpression") {
-                                if (obj.property.type !== "Identifier") {
-                                    return null;
-                                }
-                                type = obj.property.name;
-                            } else if (obj.type === "Identifier") {
-                                type = obj.name;
-                            } else {
-                                return null;
-                            }
-                            if (type !== "params" && type !== "query") {
-                                return null;
-                            }
-                            body.push({ type, value: expr.property.name });
-                        } else if (expr.type === "Identifier") {
-                            // the key, not the local name: a minifier renames the local and uWS
-                            // would be asked for a parameter that does not exist
-                            const query = queries.find((binding) => binding.local === expr.name);
-                            const param = params.find((binding) => binding.local === expr.name);
-                            if (query) {
-                                body.push({ type: "query", value: query.key });
-                            } else if (param) {
-                                body.push({ type: "params", value: param.key });
-                            } else {
-                                return null;
-                            }
-                        } else {
-                            return null;
-                        }
-                    }
-                } else if (arg.type === "MemberExpression") {
-                    const source = arg.object.property;
-                    if (!source) {
-                        return null;
-                    }
-                    if (source.type !== "Identifier" || (source.name !== "query" && source.name !== "params")) {
-                        return null;
-                    }
-                    body.push({ type: source.name, value: arg.property.name });
-                } else if (arg.type === "BinaryExpression") {
-                    /** @type {any[]} the operands, left to right */
-                    const operands = [];
-                    let node = arg;
-                    while (node.type === "BinaryExpression") {
-                        if (node.operator !== "+") {
-                            return null;
-                        }
-                        operands.unshift(node.right);
-                        node = node.left;
-                    }
-                    operands.unshift(node);
-                    // each + has to be a concatenation: 1 + 2 + " items" is "3 items", not "12 items"
-                    let isString = false;
-                    for (const [i, operand] of operands.entries()) {
-                        // a request value is a string
-                        const value =
-                            operand.type === "MemberExpression" &&
-                            !operand.computed &&
-                            operand.property.type === "Identifier" &&
-                            (operand.object.property?.name === "query" || operand.object.property?.name === "params");
-                        if (!value && operand.type !== "Literal") {
-                            return null;
-                        }
-                        const string = value || typeof operand.value === "string";
-                        if (i > 0 && !isString && !string) {
-                            return null;
-                        }
-                        isString ||= string;
-                        body.push(
-                            value
-                                ? { type: operand.object.property.name, value: operand.property.name }
-                                : { type: "text", value: operand.value }
-                        );
-                    }
-                } else if (arg.type === "ObjectExpression") {
-                    if (call.obj.propertyName === "end") {
-                        return null;
-                    }
-                    const replacer = app.get("json replacer");
-                    if (typeof replacer !== "undefined" && typeof replacer !== "string") {
-                        return null;
-                    }
-                    body.push({
-                        type: "text",
-                        value: stringify(literalValue(arg), replacer, app.get("json spaces"), app.get("json escape"))
-                    });
-                } else {
-                    return null;
-                }
-            }
-            sendUsed = true;
-        }
+function readBody(callExprs, headers, app, queries, params) {
+    const calls = callExprs.filter((call) => bodyMethods.has(call.obj.propertyName));
+    if (calls.length === 0) {
+        return { body: [], sendUsed: false, bodyFromSend: false };
     }
-    return { sendUsed, bodyFromSend };
+    // res.end(data, encoding) and res.end(data, cb) cannot be stood for
+    if (calls.length > 1 || calls[0].arguments.length > 1) {
+        return null;
+    }
+    const method = calls[0].obj.propertyName;
+    const arg = calls[0].arguments[0];
+    /** @type {BodyPart[]|null} */
+    let body = [];
+    if (method === "json") {
+        body = readJsonCall(arg, headers, app);
+    } else if (arg) {
+        if (method === "send") {
+            typeForSend(arg, headers);
+        }
+        body = readArgument(arg, method === "end", app, queries, params);
+    }
+    // only send() gets an ETag, end() is node's
+    return body && { body, sendUsed: true, bodyFromSend: method !== "end" };
 }
+
 /**
  * The handler's AST and parameter names, null for a shape this cannot read: a refused keyword,
  * an unknown node type, too few parameters, a return that is not the last statement.
@@ -573,25 +707,6 @@ function readHandler(cb) {
 
     return { fn, args };
 }
-
-/**
- * What readParamNames found: the two parameter names, and what a destructured req bound.
- * @typedef {object} ParamNames
- * @property {string} req
- * @property {string} res
- * @property {string|undefined} queryName
- * @property {string|undefined} paramsName
- * @property {Binding[]} queries
- * @property {Binding[]} params
- */
-
-/**
- * One name a destructured req.query or req.params bound, with the key it stands for: the same
- * word in `{ id }`, two after a minifier has been through (`{ id: c }`).
- * @typedef {object} Binding
- * @property {string} local
- * @property {string} key
- */
 
 /**
  * The bindings of one destructuring pattern, `{ id, name: n }`. False for a shape this cannot
@@ -760,139 +875,151 @@ function identifiersAllowed(fn, args, names) {
             params.some((binding) => binding.local === id)
     );
 }
-// A uWS declarative response never enters node, so it is very fast. Only a handler that is simple
-// enough compiles: no external calls, no variables, only req.query and req.params in the body
 /**
+ * The answer the handler always gives, null when it is not simple enough: no external calls, no
+ * variables, only req.query and req.params in the body.
+ *
  * @param {Function} cb the handler
  * @param {Application|Router} app for the settings
+ * @returns {Answer|null}
+ */
+function readAnswer(cb, app) {
+    const handler = readHandler(cb);
+    if (handler === null) {
+        return null;
+    }
+    const { fn, args } = handler;
+    const names = readParamNames(fn, args);
+    if (names === null) {
+        return null;
+    }
+    const callExprs = readResCalls(fn, names.res);
+    if (callExprs === null || !identifiersAllowed(fn, args, names)) {
+        return null;
+    }
+    /** @type {[string, string][]} */
+    const headers = [];
+    const status = readStatusAndHeaders(callExprs, headers);
+    const read = status && readBody(callExprs, headers, app, names.queries, names.params);
+    return read && { ...status, headers, ...read };
+}
+
+/**
+ * Whether uWS writing the answer by itself gives what the ordinary path would.
+ *
+ * @param {Answer} answer
+ * @param {Application|Router} app for the settings
+ * @returns {boolean}
+ */
+function canBeWritten(answer, app) {
+    const { statusCode, sendStatusUsed, headers, body, sendUsed, bodyFromSend } = answer;
+    // a part copied out of the request is written as uWS reads it, only where asked for
+    if (!app.get("declarative request values") && body.some((part) => part.type !== "text")) {
+        return false;
+    }
+    // a handler that never sends leaves the request waiting on Express
+    if (!sendUsed && !sendStatusUsed) {
+        return false;
+    }
+    // compiled, the body of a bodiless status went out and was read as the next answer
+    if (BODILESS_STATUSES.has(statusCode) || statusCode < 200) {
+        return false;
+    }
+    // a validator cannot answer a conditional GET without reading the request; `etag` false
+    // stays compiled, and an empty body gets no ETag in Express either. If-None-Match: * needs
+    // no validator, so it is a 200 here and a 304 in Express, kept for the speed, see differences.md
+    const hasBody = body.length > 0 || sendStatusUsed;
+    if (hasBody && (bodyFromSend || sendStatusUsed) && app.get("etag")) {
+        return false;
+    }
+    return !headers.some(([header]) => {
+        const name = header.toLowerCase();
+        return name === "content-length" || VALIDATOR_HEADERS.has(name);
+    });
+}
+
+/**
+ * Writes the status line and the headers, in the order the ordinary path does.
+ *
+ * @param {any} decRes
+ * @param {Answer} answer
+ * @param {Application|Router} app for the settings
+ * @returns {any}
+ */
+function writeHead(decRes, answer, app) {
+    const { statusCode, sendStatusUsed, headers } = answer;
+    if (statusCode !== 200) {
+        decRes = decRes.writeStatus(`${statusCode} ${statuses.message[statusCode] ?? "unknown"}`);
+    }
+    // only sendStatus types its body; status(n).end() sends no Content-Type
+    if (sendStatusUsed && !entryOf(headers, "content-type")) {
+        decRes = decRes.writeHeader("content-type", "text/plain; charset=utf-8");
+    }
+    // the two the ordinary path seeds every response with, neither once the route wrote its
+    // own Connection, as node does
+    if (app.get("connection headers") !== false && !entryOf(headers, "connection")) {
+        decRes = decRes.writeHeader("connection", "keep-alive");
+        if (!entryOf(headers, "keep-alive")) {
+            decRes = decRes.writeHeader("keep-alive", "timeout=10");
+        }
+    }
+    for (const [header, value] of headers) {
+        // lowercased as the ordinary path stores them, see issue #7
+        decRes = decRes.writeHeader(header.toLowerCase(), value);
+    }
+    // no Content-Length, uWS writes the framing itself
+    if (app.get("x-powered-by")) {
+        decRes = decRes.writeHeader("x-powered-by", "Fulmine");
+    }
+    return decRes;
+}
+
+/**
+ * Writes the body and ends. A literal one goes out as one end() with a Content-Length as Express;
+ * a part from the request is a chunked write.
+ *
+ * @param {any} decRes
+ * @param {BodyPart[]} body
+ * @returns {any}
+ */
+function writeBody(decRes, body) {
+    const literal = body.every((part) => part.type === "text") ? body.map((part) => String(part.value)).join("") : null;
+    if (literal && literal.length <= MAX_INSTRUCTION_LENGTH) {
+        return decRes.end(literal);
+    }
+    for (const { type, value } of body) {
+        if (type === "params") {
+            decRes = decRes.writeParameterValue(value);
+        } else if (type === "query") {
+            decRes = decRes.writeQueryValue(value);
+        } else if (String(value).length) {
+            decRes = decRes.write(String(value));
+        }
+    }
+    return decRes.end();
+}
+
+/**
+ * Compiles a handler into a uWS declarative response, which never enters node. Read it in three
+ * steps: what the handler answers, whether uWS may answer it, the writing.
+ *
+ * @param {Function} cb the handler
+ * @param {Application|Router} app for the settings
+ * @returns {any} false when the handler stays an ordinary one
  */
 module.exports = function compileDeclarative(cb, app) {
     try {
-        const handler = readHandler(cb);
-        if (handler === null) {
+        const answer = readAnswer(cb, app);
+        if (answer === null || !canBeWritten(answer, app)) {
             return false;
         }
-        const { fn, args } = handler;
-
-        const names = readParamNames(fn, args);
-        if (names === null) {
-            return false;
+        // sendStatus alone sends the status message
+        if (answer.sendStatusUsed && !answer.body.length) {
+            answer.body.push(text(statuses.message[answer.statusCode] || String(answer.statusCode)));
         }
-        const { res, queries, params } = names;
-
-        const callExprs = readResCalls(fn, res);
-        if (callExprs === null) {
-            return false;
-        }
-
-        if (!identifiersAllowed(fn, args, names)) {
-            return false;
-        }
-
-        /** @type {[string, string][]} */
-        const headers = [];
-
-        const status = readStatusAndHeaders(callExprs, headers);
-        if (status === null) {
-            return false;
-        }
-        const { statusCode, sendStatusUsed } = status;
-
-        /** @type {any[]} loose because a literal's value is kept as it is, see readBody */
-        const body = [];
-        const read = readBody(callExprs, headers, body, app, queries, params);
-        if (read === null) {
-            return false;
-        }
-        const { sendUsed, bodyFromSend } = read;
-
-        // a part copied out of the request is written as uWS reads it, only where asked for
-        if (!app.get("declarative request values") && body.some((part) => part.type !== "text")) {
-            return false;
-        }
-
-        // a handler that never sends leaves the request waiting on Express
-        if (!sendUsed && !sendStatusUsed) {
-            return false;
-        }
-
-        // compiled, the body of a bodiless status went out and was read as the next answer
-        if (BODILESS_STATUSES.has(statusCode) || statusCode < 200) {
-            return false;
-        }
-
-        let decRes = new (loadUWS().DeclarativeResponse)();
-
-        if (statusCode !== 200) {
-            const statusMessage = statuses.message[statusCode] ?? "unknown";
-            decRes = decRes.writeStatus(`${statusCode} ${statusMessage}`);
-        }
-        // only sendStatus types its body; status(n).end() sends no Content-Type
-        if (sendStatusUsed && !headers.some((header) => header[0].toLowerCase() === "content-type")) {
-            decRes = decRes.writeHeader("content-type", "text/plain; charset=utf-8");
-        }
-
-        // the two the ordinary path seeds every response with, neither once the route wrote its
-        // own Connection, as node does
-        const advertise = app.get("connection headers") !== false;
-        const connection = headers.find((header) => header[0].toLowerCase() === "connection");
-        if (!connection && advertise) {
-            decRes = decRes.writeHeader("connection", "keep-alive");
-        }
-        if (advertise && !connection && !headers.some((header) => header[0].toLowerCase() === "keep-alive")) {
-            decRes = decRes.writeHeader("keep-alive", "timeout=10");
-        }
-
-        for (const header of headers) {
-            const name = header[0].toLowerCase();
-            if (name === "content-length") {
-                return false;
-            }
-            // lowercased as the ordinary path stores them, see issue #7
-            decRes = decRes.writeHeader(name, header[1]);
-        }
-
-        // sendStatus's body joins before the ETag check
-        if (sendStatusUsed && !body.length) {
-            body.push({ type: "text", value: statuses.message[statusCode] || String(statusCode) });
-        }
-
-        // a validator cannot answer a conditional GET without reading the request; `etag` false
-        // stays compiled, and an empty body gets no ETag in Express either. If-None-Match: * needs
-        // no validator, so it is a 200 here and a 304 in Express, kept for the speed, see differences.md
-        if (headers.some((header) => VALIDATOR_HEADERS.has(header[0].toLowerCase()))) {
-            return false;
-        }
-        if (body.length && (bodyFromSend || sendStatusUsed) && app.get("etag")) {
-            return false;
-        }
-
-        // no Content-Length, uWS writes the framing itself
-        if (app.get("x-powered-by")) {
-            decRes = decRes.writeHeader("x-powered-by", "Fulmine");
-        }
-
-        // a literal body goes out as one end() with a Content-Length as Express; a part from the
-        // request is a chunked write
-        const literal = body.every((part) => part.type === "text")
-            ? body.map((part) => String(part.value)).join("")
-            : null;
-        if (literal && literal.length <= MAX_INSTRUCTION_LENGTH) {
-            return decRes.end(literal);
-        }
-
-        for (const bodyPart of body) {
-            if (bodyPart.type === "text" && String(bodyPart.value).length) {
-                decRes = decRes.write(String(bodyPart.value));
-            } else if (bodyPart.type === "params") {
-                decRes = decRes.writeParameterValue(bodyPart.value);
-            } else if (bodyPart.type === "query") {
-                decRes = decRes.writeQueryValue(bodyPart.value);
-            }
-        }
-
-        return decRes.end();
-    } catch (e) {
+        const decRes = writeHead(new (loadUWS().DeclarativeResponse)(), answer, app);
+        return writeBody(decRes, answer.body);
+    } catch {
         return false;
     }
 };

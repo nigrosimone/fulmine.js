@@ -2068,7 +2068,12 @@ module.exports = class Response extends LazyWritable {
      * @returns {this}
      */
     location(path) {
-        this.headers["location"] = encodeUrl(path);
+        const location = encodeUrl(path);
+        // stored without setHeader, so what setHeader refuses first is refused here
+        if (this.headersSent) {
+            throw headersSentError("set");
+        }
+        this.headers["location"] = location;
         return this;
     }
 
