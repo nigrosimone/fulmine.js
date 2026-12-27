@@ -102,6 +102,24 @@ CPU microseconds the server spends per request, and a noisy neighbour stealing c
 throughput without changing how much work a request costs, so it survives conditions that make this
 harness useless.
 
+### When the load generator is the limit
+
+autocannon is one thread, and on a fast route it runs out before the server does even with
+pipelining. `--workers` gives it more:
+
+```bash
+npm run benchmark:ab -- --null --workers 2
+npm run benchmark:ab -- --against main --workers 2
+```
+
+Measured on 2026-12-27 on `routing/hello-world`, on a four-core Linux container: with one thread the
+generator was at 103% of a core and the server at 71%, and a handler slowed down on purpose read 16%
+slower. With two threads the same handler read 63% slower and throughput went from 129k to 263k.
+
+It takes a ceiling away, it does not quiet the machine: a slowdown of about ten percent stayed inside
+the noise with one thread and with two. The default is one, since the threads need free cores: run
+`--null` with each and keep the one that spreads less.
+
 ### A node flag instead of a revision
 
 `--node-options` starts the candidate server with flags of its own and leaves the baseline alone, so
