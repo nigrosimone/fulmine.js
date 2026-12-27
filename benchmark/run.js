@@ -77,8 +77,8 @@ function useSockets(wanted) {
     }
 }
 
-/** The threads `--workers` asked for, over what a scenario says. @type {number|undefined} */
-let requestedWorkers;
+/** The threads `--workers` asked for. A scenario that asks for more keeps its own. */
+let requestedWorkers = 1;
 
 /**
  * Names the generator in a history key. A row capped by one thread and the same row with two are two
@@ -89,7 +89,7 @@ let requestedWorkers;
  * @returns {string}
  */
 function withGenerator(key) {
-    return requestedWorkers === undefined || requestedWorkers === 1 ? key : `gen${requestedWorkers}-${key}`;
+    return requestedWorkers === 1 ? key : `gen${requestedWorkers}-${key}`;
 }
 
 function parseArgs(argv) {
@@ -256,6 +256,7 @@ function formatMs(value) {
  * completed nothing, or answered outside 2xx/3xx, would poison the ratio it enters.
  */
 async function loadRound(framework, scenarioName, request, load, roundSeconds) {
+    const workers = Math.max(requestedWorkers, load.workers || 1);
     const result = await autocannon({
         // the path goes in the url: autocannon only honours a top-level `path` through the
         // `requests` array, so passing it alongside `url` silently sends every request to /
@@ -266,7 +267,7 @@ async function loadRound(framework, scenarioName, request, load, roundSeconds) {
         headers: request.headers,
         body: request.body ?? undefined,
         connections: load.connections || 200,
-        workers: requestedWorkers === 1 ? undefined : (requestedWorkers ?? load.workers),
+        workers: workers > 1 ? workers : undefined,
         duration: roundSeconds,
         // the generator shares the machine with the server, so it has to be told not to wait
         // forever on a request the server is too busy to answer
@@ -591,7 +592,7 @@ async function main() {
     useShim(shim);
     useSockets(args.socket !== undefined && args.socket !== "false");
     // 50 is the fewest connections a scenario asks for
-    requestedWorkers = generatorThreads(args.workers, 50);
+    requestedWorkers = generatorThreads(args.workers, 50) ?? 1;
     const requestedScenario = args.scenario;
     const scenarioList = requestedScenario
         ? [requestedScenario]

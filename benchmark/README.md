@@ -120,6 +120,22 @@ It takes a ceiling away, it does not quiet the machine: a slowdown of about ten 
 the noise with one thread and with two. The default is one, since the threads need free cores: run
 `--null` with each and keep the one that spreads less.
 
+`run.js` takes `--workers` too, and CI passes 2. One run of each on 2026-12-27, on GitHub's four-core
+runners, against the earlier one-thread runs of main on the same cpu type:
+
+| threads | cpu       | eight cheap rows, ratio against one thread | `routing/hello-world` | median spread of the rounds |
+| ------- | --------- | -----------------------------------------: | --------------------: | --------------------------: |
+| 1       | EPYC 9V45 |                                      1.00x |        1.21x to 1.20x |                        4.1% |
+| 2       | EPYC 9V74 |                                      1.65x |        1.24x to 2.13x |                        9.4% |
+| 3       | 8573C     |                                      1.66x |        1.21x to 2.44x |                        6.9% |
+
+The eight rows are `hello-world`, `api-endpoint`, `api-mixed`, `query-string`, `nested-routers`,
+`json-small`, `json-plain` and `body-json-echo`. The server did not get faster: it had room that one
+thread could not fill, and a regression that fitted in that room did not show. A third thread added
+nothing on those rows. With two, the rounds spread wider than the 6% to 7% of the one-thread runs on
+that cpu. The history keeps runs made with a different number of threads apart, and the table says
+the number next to the runner.
+
 ### A node flag instead of a revision
 
 `--node-options` starts the candidate server with flags of its own and leaves the baseline alone, so
@@ -260,7 +276,7 @@ module.exports = {
     path: "/abc",
     load: {
         connections: 200, // default 200
-        workers: 2 // extra generator threads, default none
+        workers: 2 // generator threads, at least this many whatever --workers says, default 1
     },
     request: {
         method: "POST",
@@ -401,4 +417,6 @@ chain or on per-byte copying, so a cheaper transport is worth more to the arm th
 
 The transport is therefore part of what these rows measure, in both directions. The published
 numbers stay on TCP because that is the transport a client uses, with the caveat this run makes
-concrete: on routes cheap enough to reach the cap, the published ratio is a floor.
+concrete: on routes cheap enough to reach the cap, the published ratio is a floor. These tables were
+measured with one generator thread. CI now uses two, see
+[when the load generator is the limit](#when-the-load-generator-is-the-limit).
