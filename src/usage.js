@@ -20,6 +20,13 @@ const { acorn } = require("./lazy-require.js");
 
 /** @typedef {import("./router-utils.js").RouteEntry} RouteEntry */
 
+/**
+ * What the handler calls its arguments, null for one it does not take. errName is null also when
+ * the handler may have put another value in it.
+ *
+ * @typedef {{reqName: string|null, resName: string|null, nextName: string|null, errName: string|null}} Names
+ */
+
 // Marks a middleware the analysis may trust on a GET request without reading its source: the
 // body parsers set it, whose prologue only reads body-framing headers and leaves a bodyless
 // GET alone (and a GET that declares a body falls back to the full header copy).
@@ -175,13 +182,6 @@ function analyze(fn) {
     });
     return mask;
 }
-
-/**
- * What the handler calls its arguments, null for one it does not take. errName is null also when
- * the handler may have put another value in it.
- *
- * @typedef {{reqName: string|null, resName: string|null, nextName: string|null, errName: string|null}} Names
- */
 
 /**
  * What one node adds to the verdict, 0 for nothing.

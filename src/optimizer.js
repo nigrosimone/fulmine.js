@@ -23,6 +23,33 @@ limitations under the License.
 /** @typedef {import("uWebSockets.js").HttpRequest} UwsRequest */
 /** @typedef {import("uWebSockets.js").HttpResponse} UwsResponse */
 
+/**
+ * The later route, and what every earlier one is compared against. A route with a parameter is
+ * compared shape against shape, not text. The folded path is the one under insensitive routing;
+ * uWS still matches bytes, another case takes the fallback.
+ *
+ * @typedef {{
+ *   route: RouteEntry,
+ *   withParams: boolean,
+ *   caseSensitive: boolean,
+ *   foldedPath: any,
+ *   strict: boolean
+ * }} Target
+ */
+
+/**
+ * Where the table walk is: what the mounts it went through add to a path and to a chain, and the
+ * routes written before them that answer only part of what is under them.
+ *
+ * @typedef {{
+ *   pathPrefix: string,
+ *   chainPrefix: RouteEntry[],
+ *   outerGuards: import("./router-utils.js").MountGuard[]
+ * }} Position
+ */
+
+/** @typedef {{skipHeaders: boolean, skipQuery: boolean}} Skips */
+
 const {
     needsConversionToRegex,
     canBeOptimized,
@@ -72,20 +99,6 @@ const RUNS = 1; // answers every path of it, so it is in the chain
 const UNDECIDABLE = 2; // answers some of them, which a chain cannot say
 const HEAD_ENTERS = 3; // not in the chain, but the HEAD twin stays generic, see headEnters
 const NEEDS_CASE_GUARD = 4; // µWS tells the two apart, unless the case differs
-
-/**
- * The later route, and what every earlier one is compared against. A route with a parameter is
- * compared shape against shape, not text. The folded path is the one under insensitive routing;
- * uWS still matches bytes, another case takes the fallback.
- *
- * @typedef {{
- *   route: RouteEntry,
- *   withParams: boolean,
- *   caseSensitive: boolean,
- *   foldedPath: any,
- *   strict: boolean
- * }} Target
- */
 
 /**
  * The chain a request walks to reach this route, or false when it cannot be known ahead of time:
@@ -312,17 +325,6 @@ function headEnters(r, route, caseSensitive, strictHere) {
 }
 
 /**
- * Where the table walk is: what the mounts it went through add to a path and to a chain, and the
- * routes written before them that answer only part of what is under them.
- *
- * @typedef {{
- *   pathPrefix: string,
- *   chainPrefix: RouteEntry[],
- *   outerGuards: import("./router-utils.js").MountGuard[]
- * }} Position
- */
-
-/**
  * The walk over the route table at listen(). Each route is either handed to µWS or keeps in
  * _whyGeneric the reason it was not.
  */
@@ -528,8 +530,6 @@ function compileOptimizedRoutes(root) {
     }
     new TableWalk(root).walk(root, { pathPrefix: "", chainPrefix: [], outerGuards: [] });
 }
-
-/** @typedef {{skipHeaders: boolean, skipQuery: boolean}} Skips */
 
 // what a route that skips nothing is registered with, only read
 const NO_SKIPS = { skipHeaders: false, skipQuery: false };

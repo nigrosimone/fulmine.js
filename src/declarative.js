@@ -25,6 +25,45 @@ const statuses = require("statuses");
 /** @typedef {import("./application.js").Application} Application */
 /** @typedef {import("./router.js")} Router */
 
+/**
+ * One piece of a compiled body: text, or the name of a query or path value uWS copies in. The
+ * value is loose because a literal's is kept as it is.
+ *
+ * @typedef {{type: "text"|"query"|"params", value: any}} BodyPart
+ */
+
+/**
+ * What readParamNames found: the two parameter names, and what a destructured req bound.
+ * @typedef {object} ParamNames
+ * @property {string} req
+ * @property {string} res
+ * @property {string|undefined} queryName
+ * @property {string|undefined} paramsName
+ * @property {Binding[]} queries
+ * @property {Binding[]} params
+ */
+
+/**
+ * One name a destructured req.query or req.params bound, with the key it stands for: the same
+ * word in `{ id }`, two after a minifier has been through (`{ id: c }`).
+ * @typedef {object} Binding
+ * @property {string} local
+ * @property {string} key
+ */
+
+/**
+ * What a handler answers, read out of its source.
+ *
+ * @typedef {{
+ *   statusCode: number,
+ *   sendStatusUsed: boolean,
+ *   headers: [string, string][],
+ *   body: BodyPart[],
+ *   sendUsed: boolean,
+ *   bodyFromSend: boolean
+ * }} Answer
+ */
+
 const allowedResMethods = new Set([
     "set",
     "header",
@@ -362,13 +401,6 @@ function readStatusAndHeaders(callExprs, headers) {
     return { statusCode, sendStatusUsed };
 }
 
-/**
- * One piece of a compiled body: text, or the name of a query or path value uWS copies in. The
- * value is loose because a literal's is kept as it is.
- *
- * @typedef {{type: "text"|"query"|"params", value: any}} BodyPart
- */
-
 /** @param {any} value @returns {BodyPart} */
 const text = (value) => ({ type: "text", value });
 
@@ -677,25 +709,6 @@ function readHandler(cb) {
 }
 
 /**
- * What readParamNames found: the two parameter names, and what a destructured req bound.
- * @typedef {object} ParamNames
- * @property {string} req
- * @property {string} res
- * @property {string|undefined} queryName
- * @property {string|undefined} paramsName
- * @property {Binding[]} queries
- * @property {Binding[]} params
- */
-
-/**
- * One name a destructured req.query or req.params bound, with the key it stands for: the same
- * word in `{ id }`, two after a minifier has been through (`{ id: c }`).
- * @typedef {object} Binding
- * @property {string} local
- * @property {string} key
- */
-
-/**
  * The bindings of one destructuring pattern, `{ id, name: n }`. False for a shape this cannot
  * read: a computed key, a rest element, a default value or a nested pattern.
  *
@@ -862,19 +875,6 @@ function identifiersAllowed(fn, args, names) {
             params.some((binding) => binding.local === id)
     );
 }
-/**
- * What a handler answers, read out of its source.
- *
- * @typedef {{
- *   statusCode: number,
- *   sendStatusUsed: boolean,
- *   headers: [string, string][],
- *   body: BodyPart[],
- *   sendUsed: boolean,
- *   bodyFromSend: boolean
- * }} Answer
- */
-
 /**
  * The answer the handler always gives, null when it is not simple enough: no external calls, no
  * variables, only req.query and req.params in the body.
