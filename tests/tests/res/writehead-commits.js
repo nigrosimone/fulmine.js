@@ -26,6 +26,8 @@ app.get("/sent", (req, res) => {
     attempt("second writeHead", () => res.writeHead(404, { "X-A": "3" }));
     attempt("res.set after writeHead", () => res.set("X-C", "4"));
     attempt("res.append after writeHead", () => res.append("X-A", "5"));
+    attempt("res.location after writeHead", () => res.location("/x"));
+    console.log("location after writeHead", res.get("Location"));
     console.log("getHeader after writeHead", res.getHeader("x-a"));
     res.end("x");
 });
