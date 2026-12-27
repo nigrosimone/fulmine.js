@@ -1,5 +1,5 @@
 ---
-description: What happens in Fulmine.js when the client goes away before the answer. The order of the aborted, close and finish events, res.destroy(), req.signal, and the body limits with their 413 and 400 errors.
+description: "What Fulmine.js does when the client disconnects before the answer: the aborted, close and finish events, req.signal, and the body limits."
 ---
 
 # Cancelled requests and body limits

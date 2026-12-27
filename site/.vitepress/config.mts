@@ -1,5 +1,6 @@
-import { defineConfig, type HeadConfig } from "vitepress";
+import { defineConfig, type HeadConfig, type PageData } from "vitepress";
 import llmstxt from "vitepress-plugin-llms";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { addSearchSection, verification, withNote } from "../context7.mjs";
 import arena from "./theme/arena.json";
@@ -7,6 +8,17 @@ import realapps from "./theme/realapps.json";
 
 const repo = "https://github.com/nigrosimone/fulmine.js";
 const origin = "https://fulmine.sndesign.it";
+
+const author = { "@type": "Person", name: "Simone Nigro", url: "https://www.sndesign.it/" };
+
+const websiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Fulmine.js",
+    url: `${origin}/`,
+    inLanguage: "en",
+    publisher: author
+};
 
 const softwareJsonLd = {
     "@context": "https://schema.org",
@@ -18,7 +30,7 @@ const softwareJsonLd = {
     programmingLanguage: "JavaScript",
     runtimePlatform: "Node.js",
     license: "https://www.apache.org/licenses/LICENSE-2.0",
-    author: { "@type": "Person", name: "Simone Nigro", url: "https://www.sndesign.it/" }
+    author
 };
 
 // The pages are the repository's own docs/, read in place, so there is one copy of everything.
@@ -42,6 +54,9 @@ export default defineConfig({
         // VitePress writes the description meta without escaping, a double quote breaks the HTML
         if (pageData.description?.includes('"'))
             throw new Error(`${pageData.relativePath}: no double quotes in description`);
+        // the search engines cut a longer one
+        if (pageData.description?.length > 160)
+            throw new Error(`${pageData.relativePath}: description over 160 characters`);
         const pathname = pageData.relativePath.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "");
         const url = new URL(pathname, `${origin}/`).href;
         const title = pageData.titleTemplate === false ? pageData.title : `${pageData.title} | Fulmine.js`;
@@ -53,8 +68,9 @@ export default defineConfig({
             ["meta", { name: "twitter:title", content: title }],
             ["meta", { name: "twitter:description", content: pageData.description }]
         ];
-        // structured data for the search engines, on the home only
-        if (pathname === "") head.push(["script", { type: "application/ld+json" }, JSON.stringify(softwareJsonLd)]);
+        // structured data for the search engines
+        for (const data of structuredData(pageData, pathname, url))
+            head.push(["script", { type: "application/ld+json" }, JSON.stringify(data).replaceAll("<", "\\u003c")]);
         pageData.frontmatter.head = [...(pageData.frontmatter.head ?? []), ...head];
     },
     transformHtml: (html) => withNote(html, origin),
@@ -231,8 +247,46 @@ function realAppsDescription() {
         return Math.round((1 - day[arm].cpuMs / day.express.cpuMs) * 100);
     };
     return (
-        "LibreChat, n8n and Actual Budget on Fulmine instead of Express. Their own test suites pass, and with no change to " +
-        `their code Actual spends ${cut("actual", "fulmine")}% less CPU, and LibreChat ${cut("librechat", "fulmine + patch")}% with Fulmine's own ` +
-        "compression and static files."
+        "LibreChat, n8n and Actual Budget on Fulmine: own tests pass, " +
+        `${cut("actual", "fulmine")}% less CPU for Actual, ${cut("librechat", "fulmine + patch")}% for LibreChat with Fulmine's compression and static files.`
     );
+}
+
+// the schema.org objects of a page: the home is the site and the software, the others are articles
+function structuredData(pageData: PageData, pathname: string, url: string): object[] {
+    if (pathname === "") return [websiteJsonLd, softwareJsonLd];
+    const trail = [{ name: "Home", item: `${origin}/` }];
+    if (/^examples\/./.test(pathname)) trail.push({ name: "Examples", item: `${origin}/examples/` });
+    trail.push({ name: pageData.title, item: url });
+    const breadcrumb = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: trail.map((step, i) => ({ "@type": "ListItem", position: i + 1, ...step }))
+    };
+    // a list of links, not an article
+    if (pathname === "examples/") return [breadcrumb];
+    const article = {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: pageData.title,
+        description: pageData.description,
+        image: `${origin}/og.png`,
+        url,
+        mainEntityOfPage: url,
+        inLanguage: "en",
+        // undefined, so left out, for a page not committed yet
+        datePublished: firstCommitted(pageData.filePath),
+        dateModified: pageData.lastUpdated ? new Date(pageData.lastUpdated).toISOString() : undefined,
+        author,
+        publisher: author
+    };
+    return [article, breadcrumb];
+}
+
+// when the page was added to docs/, needs the full history as lastUpdated does
+function firstCommitted(filePath: string) {
+    const docs = fileURLToPath(new URL("../../docs", import.meta.url));
+    const args = ["log", "--diff-filter=A", "--format=%ct", "--", filePath];
+    const seconds = execFileSync("git", args, { cwd: docs, encoding: "utf8" }).trim().split("\n").at(-1);
+    return seconds ? new Date(Number(seconds) * 1000).toISOString() : undefined;
 }
