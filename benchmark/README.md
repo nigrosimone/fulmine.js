@@ -379,7 +379,9 @@ and Express getting faster.
 
 Only rows that clear the ±10% noise floor are marked: :eyes: for a ratio that fell that far,
 :trophy: for one that rose. Anything under it is weather: a table of a dozen ratios always has one
-that moved a few percent.
+that moved a few percent. When the previous run was on another cpu no row is marked at all: on
+2026-12-28 a commit that changed only this file came out with five :eyes:, and the only thing that had
+changed was the cpu.
 
 A ratio is two numbers and only one of them is this project, so a mark also asks fulmine's own
 req/sec to have moved that far the same way. On the rows where the load generator sets the pace,

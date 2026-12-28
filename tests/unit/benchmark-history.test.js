@@ -139,6 +139,38 @@ test("the section is absent without a baseline, and says so when the baseline is
     assert.match(loose, /different cpu/);
 });
 
+test("against another cpu the change is shown and no row is marked", () => {
+    const before = {};
+    const after = {};
+    for (let i = 0; i < 12; i++) {
+        before[`flat${i}`] = after[`flat${i}`] = { speedup: 2, express: 100, fulmine: 200 };
+    }
+    before.fell = { speedup: 2, express: 100, fulmine: 200 };
+    after.fell = { speedup: 1.4, express: 100, fulmine: 140 };
+    before.rose = { speedup: 2, express: 100, fulmine: 200 };
+    after.rose = { speedup: 2.8, express: 100, fulmine: 280 };
+    // five runs, the window the move of the whole table is measured against
+    const runs = Array.from({ length: 5 }, () => runOf(before));
+    const baseline = { run: runs[4], runs, key: "linux-x64-4c-node26-something" };
+
+    // the same numbers on one cpu are marked, or the rest of this test would prove nothing
+    const here = historyMarkdown({ ...baseline, exact: true }, runOf(after));
+    assert.match(here, /\| fell :eyes: \|/);
+    assert.match(here, /\| rose :trophy: \|/);
+
+    const elsewhere = historyMarkdown({ ...baseline, exact: false }, runOf(after));
+    assert.doesNotMatch(elsewhere, /:eyes:|:trophy:/);
+    assert.match(elsewhere, /\| fell \| 2\.00x \| 1\.40x \| -30\.0% \|/);
+    assert.match(elsewhere, /no row is marked/);
+
+    // every row down at once: the other cpu explains it, and there is no flagged row to send to ab.js
+    const slower = Object.fromEntries(
+        Object.keys(before).map((name) => [name, { speedup: 1.4, express: 100, fulmine: 140 }])
+    );
+    assert.match(historyMarkdown({ ...baseline, exact: true }, runOf(slower)), /The whole table sits/);
+    assert.doesNotMatch(historyMarkdown({ ...baseline, exact: false }, runOf(slower)), /The whole table sits/);
+});
+
 test("history survives a missing file, and keeps a bounded number of runs per machine", () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fulmine-history-")), "benchmark_history.json");
     const key = "linux-x64-4c-node26-cpu";

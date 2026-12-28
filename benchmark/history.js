@@ -377,10 +377,12 @@ function historyMarkdown(baseline, current, labels = ["Express", "Fulmine"]) {
         const percent = `${row.change >= 0 ? "+" : ""}${(row.change * 100).toFixed(1)}%`;
         // the two are read differently and deserve different marks: one is something to look at
         // now, the other is something that went right and is worth keeping
-        const mark = row.notable ? (row.change < 0 ? " :eyes:" : " :trophy:") : "";
+        // against another cpu nothing is marked: the same code reads 2.1x on one and 2.8x on another
+        const marked = row.notable && baseline.exact;
+        const mark = marked ? (row.change < 0 ? " :eyes:" : " :trophy:") : "";
         lines.push(
             `| ${row.name}${mark} | ${row.before.speedup.toFixed(2)}x | ` +
-                `${row.after.speedup.toFixed(2)}x | ${row.notable ? `**${percent}**` : percent} | ` +
+                `${row.after.speedup.toFixed(2)}x | ${marked ? `**${percent}**` : percent} | ` +
                 `${row.before.express} to ${row.after.express} | ${row.before.fulmine} to ${row.after.fulmine} |`
         );
     }
@@ -391,23 +393,26 @@ function historyMarkdown(baseline, current, labels = ["Express", "Fulmine"]) {
             ? ""
             : `, measured after dividing out the ${shift >= 1 ? "+" : ""}${((shift - 1) * 100).toFixed(1)}% the ` +
               `whole table moved against the same window, which at that size is the machine rather than the code`;
+    const legend =
+        ` A row is marked when it left the whole range of the last ` +
+        `${windowSize} run${windowSize === 1 ? "" : "s"} on this machine and sits at least ` +
+        `±${Math.round(NOTABLE * 100)}% from their median${shiftClause}, and when fulmine's own ` +
+        `req/sec moved that far the same way: on a row where the load generator sets the pace, this ` +
+        `arm cannot move and the ratio only reports express's wobble. A single run still wobbles, ` +
+        `so even a marked row is worth a second run before it is worth a bisect. Rows the main table ` +
+        `marks as bound are never flagged, their ratio cannot really move. ` +
+        `:eyes: is a ratio that fell out of the range, :trophy: one that rose out of it.`;
     lines.push("");
     lines.push(
         `Only the ratio is comparable across runs: the absolute req/sec are not, and are shown only to say ` +
-            `which arm moved. A row is marked when it left the whole range of the last ` +
-            `${windowSize} run${windowSize === 1 ? "" : "s"} on this machine and sits at least ` +
-            `±${Math.round(NOTABLE * 100)}% from their median${shiftClause}, and when fulmine's own ` +
-            `req/sec moved that far the same way: on a row where the load generator sets the pace, this ` +
-            `arm cannot move and the ratio only reports express's wobble. A single run still wobbles, ` +
-            `so even a marked row is worth a second run before it is worth a bisect. Rows the main table ` +
-            `marks as bound are never flagged, their ratio cannot really move. ` +
-            `:eyes: is a ratio that fell out of the range, :trophy: one that rose out of it.`
+            `which arm moved.` +
+            (baseline.exact ? legend : "")
     );
 
     // a table-wide move past the floor is not divided out, because a change every scenario pays
     // has the same shape as a slow session: saying "machine" here would assert what nothing in
     // this comparison can know
-    if (shift === 1 && Math.abs(tableMove - 1) >= NOTABLE) {
+    if (baseline.exact && shift === 1 && Math.abs(tableMove - 1) >= NOTABLE) {
         lines.push("");
         lines.push(
             `> :warning: The whole table sits ${tableMove >= 1 ? "+" : ""}${((tableMove - 1) * 100).toFixed(1)}% ` +
@@ -423,7 +428,7 @@ function historyMarkdown(baseline, current, labels = ["Express", "Fulmine"]) {
         lines.push(
             `> :warning: The previous run was on \`${baseline.key}\` and this one on \`${machineKey()}\`: same ` +
                 `platform, same width, same major node, different cpu. Two cpus do not produce the same ratios, ` +
-                `so this comparison is weaker than the noise floor above suggests.`
+                `so no row is marked.`
         );
     }
 
