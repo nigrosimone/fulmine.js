@@ -3,11 +3,16 @@
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
-const os = require("os");
 const zlib = require("zlib");
 const crypto = require("crypto");
 const autocannon = require("autocannon");
-const { startScenarioServer, waitForReady, stopScenarioServer, generatorThreads } = require("./harness.js");
+const {
+    startScenarioServer,
+    waitForReady,
+    stopScenarioServer,
+    generatorThreads,
+    useSocketPaths
+} = require("./harness.js");
 const {
     machineKey,
     looseKey,
@@ -60,20 +65,8 @@ function useShim(wanted) {
  * @param {boolean} wanted
  */
 function useSockets(wanted) {
-    if (!wanted) {
-        return;
-    }
-    if (process.platform === "win32") {
-        throw new Error("--socket needs a unix socket, and this is Windows. Run it on the CI or a mac.");
-    }
-    for (const framework of FRAMEWORKS) {
-        framework.socketPath = path.join(os.tmpdir(), `fulmine-bench-${framework.id}-${process.pid}.sock`);
-        // a socket left behind by a killed run would refuse the bind
-        try {
-            fs.unlinkSync(framework.socketPath);
-        } catch {
-            // there was none, which is the normal case
-        }
+    if (wanted) {
+        useSocketPaths(FRAMEWORKS);
     }
 }
 

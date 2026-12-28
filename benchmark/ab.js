@@ -13,6 +13,7 @@
 //   node benchmark/ab.js --null                 # same code both sides, to see the noise floor
 //   node benchmark/ab.js --against main --pipelining 1   # one request per connection at a time
 //   node benchmark/ab.js --against main --workers 2   # two threads generating the load
+//   node benchmark/ab.js --against main --socket   # a unix socket instead of a port, not on Windows
 //   node benchmark/ab.js --null --node-options "--max-semi-space-size=32"   # a node flag, one arm only
 //   node benchmark/ab.js --against main --shim   # both served through http.createServer(app)
 //
@@ -39,7 +40,8 @@ const {
     stopScenarioServer,
     addWorktree,
     removeWorktree,
-    generatorThreads
+    generatorThreads,
+    useSocketPaths
 } = require("./harness.js");
 
 const BASELINE = { id: "fulmine", label: "baseline", port: 3100 };
@@ -71,7 +73,9 @@ function parseArgs(argv) {
 async function load(framework, request, run) {
     const { durationSeconds, connections, pipelining, workers } = run;
     const result = await autocannon({
-        url: `http://127.0.0.1:${framework.port}${request.path}`,
+        url: `http://127.0.0.1${framework.socketPath ? "" : ":" + framework.port}${request.path}`,
+        // autocannon dials the socket and keeps using the url only for the request line
+        socketPath: framework.socketPath,
         method: request.method,
         headers: request.headers,
         body: request.body ?? undefined,
@@ -218,6 +222,10 @@ async function main() {
     if (args.shim) {
         BASELINE.id = CANDIDATE.id = "fulmine-shim";
     }
+    const sockets = args.socket !== undefined && args.socket !== "false";
+    if (sockets) {
+        useSocketPaths([BASELINE, CANDIDATE]);
+    }
 
     if (!against && !args.null) {
         throw new Error("give a revision with --against <ref>, or --null to measure the noise floor");
@@ -252,7 +260,7 @@ async function main() {
     }
     process.stdout.write(
         `${scenario.name}: ${label}, ${rounds} rounds of ${durationSeconds}s at ${connections} connections, pipelining ${pipelining}` +
-            `${workers > 1 ? `, ${workers} generator threads` : ""}\n\n`
+            `${workers > 1 ? `, ${workers} generator threads` : ""}${sockets ? ", over unix sockets" : ""}\n\n`
     );
 
     const run = { scenarioName, request, rounds, durationSeconds, connections, pipelining, workers, nodeOptions };

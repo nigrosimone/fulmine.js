@@ -150,6 +150,20 @@ nothing on those rows. With two, the rounds spread wider than the 6% to 7% of th
 that cpu. The history keeps runs made with a different number of threads apart, and the table says
 the number next to the runner.
 
+### A unix socket for a small change
+
+`--socket` puts both arms of `ab.js` on a unix socket, on Linux and macOS:
+
+```bash
+npm run benchmark:ab -- --against main --workers 3 --socket
+```
+
+The transport costs less there, so the same change is a bigger part of each request. In WSL on
+2026-12-28, on `routing/hello-world` with three threads, the server spent 6.9 us of CPU per request
+over TCP and 5.0 us over the socket. It gives more signal, not less noise: the same code against
+itself did not clearly spread less. Both arms are Fulmine, so the reason `run.js` stays on the port,
+in [a unix socket instead of a port](#a-unix-socket-instead-of-a-port), is not a problem here.
+
 ### A node flag instead of a revision
 
 `--node-options` starts the candidate server with flags of its own and leaves the baseline alone, so

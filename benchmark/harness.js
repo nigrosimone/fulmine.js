@@ -5,6 +5,7 @@
 // enough that a second copy would eventually disagree with the first.
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const http = require("http");
 const { spawn, execFileSync } = require("child_process");
@@ -209,8 +210,32 @@ function generatorThreads(value, connections) {
     return threads;
 }
 
+/**
+ * Gives every arm a unix socket of its own, for `--socket`. Named after the port: ab.js has the same
+ * framework on both sides.
+ *
+ * @param {{port: number, socketPath?: string}[]} arms
+ */
+function useSocketPaths(arms) {
+    if (process.platform === "win32") {
+        throw new Error("--socket needs a unix socket, and this is Windows. Run it in WSL, on the CI or on a mac.");
+    }
+    for (const arm of arms) {
+        arm.socketPath = path.join(os.tmpdir(), `fulmine-bench-${arm.port}-${process.pid}.sock`);
+        // a killed run leaves its own behind, and node refuses to bind on it
+        fs.rmSync(arm.socketPath, { force: true });
+    }
+    // uWS leaves the file there when the server goes
+    process.once("exit", () => {
+        for (const arm of arms) {
+            fs.rmSync(/** @type {string} */ (arm.socketPath), { force: true });
+        }
+    });
+}
+
 module.exports = {
     generatorThreads,
+    useSocketPaths,
     startScenarioServer,
     waitForReady,
     stopScenarioServer,
