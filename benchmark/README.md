@@ -120,6 +120,20 @@ It takes a ceiling away, it does not quiet the machine: a slowdown of about ten 
 the noise with one thread and with two. The default is one, since the threads need free cores: run
 `--null` with each and keep the one that spreads less.
 
+How many to use depends on the machine, so try it on yours. If one more thread gives more req/s, the
+generator was the limit: keep adding until the req/s stop growing, and leave a core for the server.
+As an example, one laptop with Windows, 4 cores and 8 threads, on 2026-12-28, `routing/hello-world`,
+nine rounds, with a handler slowed down by 5 microseconds on purpose:
+
+| threads |  req/s | slowed handler read | same code, middle half of the rounds |
+| ------- | -----: | ------------------: | -----------------------------------: |
+| 1       |  77.7k |                 +7% |                          -1% to +10% |
+| 2       | 123.1k |                -22% |                           -2% to +2% |
+| 3       | 147.0k |                -36% |                           -1% to +2% |
+
+With one thread the slowdown was not visible at all, so there three is the number to use. More than
+three was not tried.
+
 `run.js` takes `--workers` too, and CI passes 2. One run of each on 2026-12-27, on GitHub's four-core
 runners, against the earlier one-thread runs of main on the same cpu type:
 
