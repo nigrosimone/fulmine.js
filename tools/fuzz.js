@@ -9,6 +9,7 @@ const http = require("http");
 const os = require("os");
 const path = require("path");
 const zlib = require("zlib");
+const { inspect } = require("util");
 const realExpress = require(path.join(__dirname, "..", "node_modules", "express"));
 const fulmine = require(path.join(__dirname, "..", "src", "index.js"));
 const { PRESENCE_ONLY_HEADERS } = require(path.join(__dirname, "..", "tests", "helpers.js"));
@@ -119,6 +120,16 @@ const BODIES_FOR = {
     ]
 };
 const PARSER_KINDS = Object.keys(BODIES_FOR);
+
+// What Number(process.env.X) and a wrong sum give, for the options that take a number: none of the
+// pools had one, and limit: NaN had no limit at all until 2026-12-29
+const ODD_NUMBERS = [NaN, -1, 0, 1.5, Infinity];
+const PARSER_NUMBERS = {
+    json: ["limit"],
+    text: ["limit"],
+    raw: ["limit"],
+    urlencoded: ["limit", "parameterLimit", "depth"]
+};
 
 // The options a parser is installed with, one set per round: the bare parser was the only shape
 // drawn, and the verify hook alone took three fixes in September 2026. A value that has to be a
@@ -255,8 +266,17 @@ const MIDDLEWARE = {
     compression: {
         // threshold 0 so a short generated body is compressed too: the default leaves everything
         // here uncompressed and the middleware never writes
-        draw: (pick) => ({ threshold: pick([0, 1024]) }),
+        draw: (pick, chance) => ({
+            threshold: pick([0, 1024]),
+            ...(chance(0.15) ? { level: pick(ODD_NUMBERS) } : {})
+        }),
         build: (options) => compression(options),
+        headers: (pick) => ({ "accept-encoding": pick(["gzip", "deflate", "gzip, deflate, br"]) })
+    },
+    // ours on our arm, against the npm package on express's
+    ownCompression: {
+        draw: (pick, chance) => ({ threshold: 0, ...(chance(0.3) ? { level: pick(ODD_NUMBERS) } : {}) }),
+        build: (options, factory) => (factory.compression ?? compression)(options),
         headers: (pick) => ({ "accept-encoding": pick(["gzip", "deflate", "gzip, deflate, br"]) })
     },
     responseTime: {
@@ -594,7 +614,25 @@ const REGEX_ROUTES = [
 // final one, and both arms would only time out
 const PROGRAM_STATUSES = [200, 201, 202, 203, 204, 205, 206, 300, 301, 302, 304, 400, 404, 418, 422, 500, 503, 599];
 // what sendStatus is handed, with one below 100 that node refuses and one statuses has no text for
-const SENDSTATUS_CODES = [200, 201, 204, 205, 304, 400, 404, 418, 499, 599, 700, 99];
+const SENDSTATUS_CODES = [200, 201, 204, 205, 304, 400, 404, 418, 499, 599, 700, 99, NaN, -1, 1.5];
+// assigned to res.statusCode or handed to writeHead, as source: what node refuses there and what it
+// truncates. Not NaN: express's final handler writes it again, uncaught, and the round is lost
+const ASSIGNED_STATUSES = [
+    "201",
+    "201",
+    "201",
+    "undefined",
+    "null",
+    "0",
+    "-1",
+    "99",
+    "1000",
+    "Infinity",
+    "200.5",
+    '"404"'
+];
+// what status() and redirect() refuse
+const REFUSED_STATUSES = ["NaN", "-1", "99", "1.5", "Infinity", '"200"'];
 // Content-Length stays out: uWS frames the response itself, which tests/helpers.js records as a
 // difference by design, and every other name is a plain header the two must write alike
 const PROGRAM_HEADER_NAMES = [
@@ -720,12 +758,13 @@ function drawPlan(rng) {
         settings.etag = pick([false, "strong", "weak", "fn:etag"]);
     }
     if (chance(0.15)) settings["declarative responses"] = false;
-    if (chance(0.15)) settings["json spaces"] = 2;
+    if (chance(0.15)) settings["json spaces"] = pick([2, 2, 2, ...ODD_NUMBERS]);
     if (chance(0.1)) settings["json escape"] = true;
     if (chance(0.1)) settings["jsonp callback name"] = "cb";
     if (chance(0.1)) settings["x-powered-by"] = true;
-    if (chance(0.1)) settings["subdomain offset"] = 3;
-    if (chance(0.3)) settings["trust proxy"] = pick([true, false, 1, 2, "127.0.0.1", "loopback", "fn:proxy"]);
+    if (chance(0.1)) settings["subdomain offset"] = pick([3, 3, 3, ...ODD_NUMBERS]);
+    if (chance(0.3))
+        settings["trust proxy"] = pick([true, false, 1, 2, "127.0.0.1", "loopback", "fn:proxy", pick(ODD_NUMBERS)]);
     if (chance(0.5)) settings["view engine"] = "html";
     if (chance(0.3)) settings["view cache"] = chance(0.5);
 
@@ -734,7 +773,8 @@ function drawPlan(rng) {
     // trusts without reading, and a body arriving on a route granted the header skip is where the
     // constructor has to fetch by name what it left uncopied, a shape nothing drew before.
     const bodyParser = chance(0.3) ? pick(PARSER_KINDS) : null;
-    const bodyParserOptions = bodyParser ? pick(PARSER_OPTIONS[bodyParser]) : null;
+    const bodyParserOptions = bodyParser ? { ...pick(PARSER_OPTIONS[bodyParser]) } : null;
+    if (bodyParser && chance(0.2)) bodyParserOptions[pick(PARSER_NUMBERS[bodyParser])] = pick(ODD_NUMBERS);
 
     // one or two third party middlewares in front of everything, the way an application installs
     // them. Out of the skip-friendly mode with the rest: an opaque use() is exactly what the usage
@@ -749,6 +789,8 @@ function drawPlan(rng) {
             // the default pages carry each framework's own stack, so their lengths differ, and
             // a threshold between the two would compress one page and not the other
             if (name === "compression" && finalHandler) options.threshold = 0;
+            // one compression in front of the other is nobody's application
+            if (name.endsWith("ompression") && middlewares.some((m) => m.name.endsWith("ompression"))) continue;
             middlewares.push({ name, options });
         }
     }
@@ -764,7 +806,7 @@ function drawPlan(rng) {
                       redirect: chance(0.5),
                       fallthrough: chance(0.7),
                       extensions: chance(0.3) ? ["html"] : false,
-                      maxAge: chance(0.4) ? 3600000 : 0,
+                      maxAge: chance(0.4) ? pick([3600000, 3600000, ...ODD_NUMBERS]) : 0,
                       etag: !chance(0.2),
                       lastModified: !chance(0.2),
                       // the rest of what serve-static reads: a hook that writes a header per
@@ -1121,11 +1163,12 @@ function drawProgram(rng, paramNames, id) {
         () => `${res}.links({ next: "/n/" + ${text} })`,
         () => `${res}.location("/l/" + ${text})`,
         () => `${res}.cookie("c", ${text})`,
+        () => `${res}.cookie("m", ${text}, { maxAge: ${pick(["60000", ...ODD_NUMBERS.map(String)])} })`,
         () => `${res}.removeHeader("X-A")`,
         () => `${res}.locals.v = ${text}`,
-        () => `${res}.statusCode = 201`,
+        () => `${res}.statusCode = ${pick(ASSIGNED_STATUSES)}`,
         () => `${res}.write("chunk ")`,
-        () => `${res}.writeHead(202, { "X-W": ${text} })`,
+        () => `${res}.writeHead(${pick(["202", ...ASSIGNED_STATUSES])}, { "X-W": ${text} })`,
         () => `${res}.set("X-Sent", ${res}.headersSent ? "y" : "n")`,
         () => `${res}.set("X-Type", String(${res}.get("Content-Type")))`,
         () => `${res}.set("X-Status", String(${res}.statusCode))`,
@@ -1170,6 +1213,8 @@ function drawProgram(rng, paramNames, id) {
         () => `${res}.status(${pick(PROGRAM_STATUSES)}).end()`,
         () => `${res}.type(${JSON.stringify(pick(PROGRAM_TYPES))}).send(${pick(bodies)})`,
         () => `${res}.redirect(${pick([`"/r/" + ${text}`, `301, "/r/" + ${text}`, '"back"', '"../up"'])})`,
+        () => `${res}.redirect(${pick(REFUSED_STATUSES)}, "/r/" + ${text})`,
+        () => `${res}.status(${pick(REFUSED_STATUSES)}).send(${pick(bodies)})`,
         () => `return ${res}.send(${pick(bodies)})`,
         ...(shape.next ? [() => `${shape.next}()`, () => `${shape.next}(new Error("passed by " + ${text}))`] : [])
     ];
@@ -1677,7 +1722,7 @@ async function instantiate(plan, factory, port, generic) {
     // the same instance is not shared between the arms: each gets one of its own, built from the
     // plan's options, since a middleware that keeps state would otherwise carry it across
     for (const spec of plan.middlewares ?? []) {
-        app.use(MIDDLEWARE[spec.name].build(spec.options));
+        app.use(MIDDLEWARE[spec.name].build(spec.options, factory));
     }
     if (plan.bodyParser) {
         // Fulmine reads a body only for POST, PUT, PATCH and QUERY unless told otherwise, which
@@ -2064,8 +2109,49 @@ function resetContentCut(plan, express, fulmine) {
     });
 }
 
+/**
+ * The fourth, 2026-12-29. express.compression() sends a small body whole and at once, the npm package
+ * through a stream: a handler that fails after its answer finds ours gone and theirs still to go, and
+ * express's final handler destroys the socket. Narrow: that middleware, express with no answer, this
+ * framework with one.
+ *
+ * @param {any} plan
+ * @param {{line: string}} express
+ * @param {{line: string}} fulmine
+ * @returns {boolean}
+ */
+function failedAfterCompressed(plan, express, fulmine) {
+    return (
+        express.line.startsWith("transport:") &&
+        !fulmine.line.startsWith("transport:") &&
+        (plan.middlewares ?? []).some((m) => m.name === "ownCompression")
+    );
+}
+
+/**
+ * The fifth, 2026-12-29. express.compression() leaves a partial answer alone, the npm package compresses
+ * a byte range into something no client can put together. Narrow: that middleware, a 206 or a
+ * Content-Range on both, and nothing else different once the encoding is taken off the line.
+ *
+ * @param {any} plan
+ * @param {{line: string}} express
+ * @param {{line: string}} fulmine
+ * @returns {boolean}
+ */
+function partialNotCompressed(plan, express, fulmine) {
+    const partial = (/** @type {string} */ line) => line.startsWith("206 ") || line.includes("| content-range: ");
+    const encoding = /\| content-encoding: (br|gzip|deflate) /;
+    return (
+        (plan.middlewares ?? []).some((m) => m.name === "ownCompression") &&
+        partial(express.line) &&
+        partial(fulmine.line) &&
+        encoding.test(express.line) &&
+        express.line.replace(encoding, "") === fulmine.line
+    );
+}
+
 /** The differences kept, each one narrow. */
-const KEPT = [headerAfterWrite, errorAfterFinished, resetContentCut];
+const KEPT = [headerAfterWrite, errorAfterFinished, resetContentCut, failedAfterCompressed, partialNotCompressed];
 
 let nextPort = 15000;
 
@@ -2085,8 +2171,22 @@ async function runPlan(plan, stopAtFirst) {
         // divergence reports is the optimizer disagreeing with the chain it is meant to stand in for
         a = SELF ? await instantiate(plan, fulmine, portA, true) : await instantiate(plan, realExpress, portA, false);
     } catch (err) {
-        // a path express itself refuses is not a bug in ours
-        return { divergences: [], checked: 0, skipped: String(err.message) };
+        // an option express refuses has to be refused here too, with the same words. A path it refuses
+        // is not a bug in ours
+        const refusal = String(err.message);
+        if (/^option /.test(refusal)) {
+            let ours = "registered";
+            try {
+                await (await instantiate(plan, fulmine, portB)).stop();
+            } catch (own) {
+                ours = String(own.message);
+            }
+            if (ours !== refusal) {
+                const divergence = { url: "(registration)", method: "-", express: refusal, fulmine: ours };
+                return { divergences: [divergence], checked: 0 };
+            }
+        }
+        return { divergences: [], checked: 0, skipped: refusal };
     }
     try {
         b = await instantiate(plan, fulmine, portB);
@@ -2310,20 +2410,22 @@ function routeToSource(owner, route) {
     return `${owner}.${route.method}(${routePath}, ${handler});`;
 }
 
+/** An option or a setting as source: JSON prints NaN and Infinity as null. */
+const literal = (value) => inspect(value, { depth: null, breakLength: Infinity });
+
 /** The shrunk plan as the source it stands for. */
 function planToSource(plan, target) {
     const lines = ["const app = express();"];
     for (const [key, value] of Object.entries(plan.settings))
-        lines.push(`app.set(${JSON.stringify(key)}, ${JSON.stringify(value)});`);
+        lines.push(`app.set(${JSON.stringify(key)}, ${literal(value)});`);
     // what is registered before any route, and what the request carries: leaving these out made a
     // case look smaller than it was, since the answer often comes from here rather than from a route
     for (const spec of plan.middlewares ?? [])
-        lines.push(`app.use(${spec.name}(${JSON.stringify(spec.options)}));  // the npm package, on both arms`);
-    if (plan.bodyParser)
-        lines.push(`app.use(express.${plan.bodyParser}(${JSON.stringify(plan.bodyParserOptions ?? {})}));`);
+        lines.push(`app.use(${spec.name}(${literal(spec.options)}));  // the npm package, ownCompression apart`);
+    if (plan.bodyParser) lines.push(`app.use(express.${plan.bodyParser}(${literal(plan.bodyParserOptions ?? {})}));`);
     if (plan.body) lines.push(`// request body: ${JSON.stringify(plan.body)}`);
     if (plan.staticMount) {
-        const options = JSON.stringify(plan.staticMount.options);
+        const options = literal(plan.staticMount.options);
         lines.push(`app.use(${JSON.stringify(plan.staticMount.mount)}, express.static(dir, ${options}));`);
     }
     if (plan.skipFriendly) lines.push("// no error handler anywhere, so the usage analysis may grant a skip");
