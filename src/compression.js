@@ -760,8 +760,9 @@ function compression(options) {
             } else if (method && !stream && lostEncoding(res)) {
                 method = noCompress();
             }
+            // the head is settled by the first write, not by the first byte the compressor gives back
             if (!res.headersSent) {
-                checkedStatus(res.statusCode);
+                res.writeHead(res.statusCode);
             }
             if (method && !stream) {
                 startStream(method);
@@ -827,6 +828,12 @@ function compression(options) {
                     res.setHeader("Content-Length", String(body.length));
                     return _end.call(this, body, callback);
                 }
+                // settled before the pool works: a next() after res.send() made a 404 of the answer.
+                // Our own response alone takes the length later, its head is written with the body
+                const settled = typeof req._foldedHeader === "function";
+                if (settled && !res.headersSent) {
+                    res.writeHead(res.statusCode);
+                }
                 compressWholeAsync(method, input, (err, body) => {
                     // the client can leave while the pool works
                     if (res.aborted || res.finished) {
@@ -835,7 +842,11 @@ function compression(options) {
                     if (err) {
                         return res.destroy(err);
                     }
-                    res.setHeader("Content-Length", String(body.length));
+                    if (settled) {
+                        res.headers["content-length"] = String(body.length);
+                    } else {
+                        res.setHeader("Content-Length", String(body.length));
+                    }
                     _end.call(res, body, callback);
                 });
                 return this;
