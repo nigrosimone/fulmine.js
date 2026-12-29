@@ -1,5 +1,6 @@
 // must refuse a res.statusCode node refuses, when the head is written: 500 and not a broken status line
 // INSPECT
+// NODE: Deno's node:http has its own error for the refused status, and Express on Deno with it
 // NaN is left out: express's final handler writes it again and the process ends
 
 const express = require("express");

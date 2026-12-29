@@ -1,5 +1,6 @@
 // must answer an odd end() body, and an error after a refused status, as the compression module does
 // INSPECT
+// NODE: end(0) throws in Bun's node:http, and Deno's has its own error for the refused status
 
 const express = require("express");
 const compression = express.compression || require("compression");
