@@ -1403,7 +1403,12 @@ function bindContext(fn) {
     return (err) => resource.runInAsyncScope(fn, undefined, err);
 }
 
+// uWS's collectBody reserves the declared content-length before the bytes arrive, and a malloc that
+// fails aborts the process: with limit: Infinity one request was enough. Over this, chunks in JS
+const MAX_RESERVED_BODY = 64 * 1024 * 1024;
+
 module.exports = {
+    MAX_RESERVED_BODY,
     bindContext,
     cachedStat,
     statFile,

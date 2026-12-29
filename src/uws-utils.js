@@ -28,7 +28,7 @@ const bytes = require("bytes");
 const compression = require("./compression.js");
 const parseQuery = require("./parse-query.js");
 const { HEADER_NAME_BUF, HEADER_VALUE_BUF, statusLine, statusLineBytes } = require("./response-utils.js");
-const { negotiateEncoding } = require("./utils.js");
+const { negotiateEncoding, MAX_RESERVED_BODY } = require("./utils.js");
 
 /** @typedef {import("uWebSockets.js").HttpRequest} UwsRequest */
 /** @typedef {import("uWebSockets.js").HttpResponse} UwsResponse */
@@ -107,6 +107,50 @@ function refuse(res, status) {
 }
 
 /**
+ * res.collectBody() in JS, for a body over MAX_RESERVED_BODY.
+ *
+ * @param {UwsResponse} res
+ * @param {number} limit
+ * @param {(body: ArrayBuffer|null) => void} handler
+ */
+function collectChunks(res, limit, handler) {
+    /** @type {Uint8Array[]} */
+    let chunks = [];
+    let length = 0;
+    let over = false;
+    res.onData((chunk, isLast) => {
+        if (over) {
+            return;
+        }
+        length += chunk.byteLength;
+        if (length > limit) {
+            over = true;
+            chunks = [];
+            handler(null);
+            return;
+        }
+        if (!isLast) {
+            // copied, µWS neuters the chunk when this returns
+            chunks.push(new Uint8Array(chunk.slice(0)));
+            return;
+        }
+        if (chunks.length === 0) {
+            handler(chunk);
+            return;
+        }
+        chunks.push(new Uint8Array(chunk));
+        // not from the pool, the handler gets its ArrayBuffer
+        const body = Buffer.allocUnsafeSlow(length);
+        let offset = 0;
+        for (const piece of chunks) {
+            body.set(piece, offset);
+            offset += piece.length;
+        }
+        handler(body.buffer);
+    });
+}
+
+/**
  * The whole body, in one Buffer. A body that came in one piece is µWS's memory, not a copy: see
  * readBuffer. Over the limit it answers 413 and done is not called.
  *
@@ -116,34 +160,21 @@ function refuse(res, status) {
  */
 function collect(res, limit, done) {
     guard(res);
-    /** @type {Buffer[]|null} */
-    let chunks = null;
-    let length = 0;
-    let finished = false;
-    res.onData((chunk, isLast) => {
-        if (finished || res.aborted) {
-            return;
-        }
-        length += chunk.byteLength;
-        if (length > limit) {
-            finished = true;
+    /** @param {ArrayBuffer|null} body */
+    const onBody = (body) => {
+        if (body === null) {
             // and closes: µWS would read the rest, 2 GB of it if the client says so
             respondWholeClosing(res, 413, null, TEXT_TYPE, "Payload Too Large", false);
             return;
         }
-        if (!isLast) {
-            // µWS neuters the chunk when this returns
-            (chunks ??= []).push(Buffer.from(new Uint8Array(chunk)));
-            return;
-        }
-        finished = true;
-        if (chunks === null) {
-            done(Buffer.from(chunk));
-            return;
-        }
-        chunks.push(Buffer.from(new Uint8Array(chunk)));
-        done(Buffer.concat(chunks, length));
-    });
+        done(Buffer.from(body));
+    };
+    // on the limit, res does not say the length the client declares
+    if (limit >= 0 && limit <= MAX_RESERVED_BODY) {
+        res.collectBody(limit, onBody);
+    } else {
+        collectChunks(res, limit, onBody);
+    }
 }
 
 /**
@@ -582,6 +613,7 @@ module.exports = {
     readForm,
     send,
     compressor,
+    _collectChunks: collectChunks,
     _respond: respond,
     _respondWhole: respondWhole,
     _respondWholeClosing: respondWholeClosing

@@ -29,7 +29,15 @@ const statuses = require("statuses");
 const parseQuery = require("./parse-query.js");
 const { kGetSafe } = require("./usage.js");
 
-const { fastQueryParse, NullObject, bindContext, httpError, httpErrorName, memoizeByString } = require("./utils.js");
+const {
+    fastQueryParse,
+    NullObject,
+    bindContext,
+    httpError,
+    httpErrorName,
+    memoizeByString,
+    MAX_RESERVED_BODY
+} = require("./utils.js");
 
 // the largest content-length a body buffer is allocated for up front, so a declared and never
 // sent body cannot pin more memory than a real one
@@ -597,7 +605,8 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
 
         /**
          * The fallback collector: its per-request functions and buffering state are only needed
-         * for decompression, a request already being read, or a transport without collectBody.
+         * for decompression, a request already being read, a transport without collectBody, or a
+         * declared length over MAX_RESERVED_BODY.
          *
          * @param {Request & {body?: unknown}} req
          * @param {Response} res
@@ -943,12 +952,13 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                 // limit enforced before any byte reaches JS, no copy
                 const declared = lengthNumber;
                 const declaresLength = !Number.isNaN(declared) && declared > 0;
-                // The pinned build declares collectBody, but older transports can lack it.
+                // The pinned build declares collectBody, but older transports can lack it. A negative
+                // limit is no limit to it
                 if (
                     !req.receivedData &&
                     !inflate &&
                     /** @type {Partial<typeof req._res>} */ (req._res).collectBody &&
-                    (declaresLength || isNaN(declared))
+                    (declaresLength ? declared <= MAX_RESERVED_BODY : isNaN(declared) && limit >= 0)
                 ) {
                     collectNativeBody(req, res, next, encoding, declared, declaresLength);
                     return;
