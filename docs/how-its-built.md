@@ -1,5 +1,5 @@
 ---
-description: How Fulmine.js is built, where its speed comes from, and the fixes made in Node.js and µWebSockets when the problem was there.
+description: How Fulmine.js is built, where its speed comes from, and the fixes made in Node.js, µWebSockets and other libraries when the problem was there.
 ---
 
 # How it's built
@@ -20,6 +20,7 @@ A request also goes through Node.js, the µWS binding and the µWS server. When 
 - From Node 26.11 a flowing pipe skipped a `write()` replaced on the destination, so a compression middleware sent a gzip body with plain chunks in it. Now the replaced `write()` runs again. [nodejs/node#66596](https://github.com/nodejs/node/pull/66596), merged on 23 November 2026.
 - `napi_make_callback`, the call from a Node-API addon into JavaScript, finds the Environment once: from 200 ns to 174 ns. [nodejs/node#66509](https://github.com/nodejs/node/pull/66509), merged on 25 November 2026.
 - A new `node::MakeCallback()` overload takes the Environment, so an addon that calls into JavaScript many times, as µWS does for every request, takes it once instead of on every call: from 133 ns to 119 ns. [nodejs/node#66510](https://github.com/nodejs/node/pull/66510), merged on 26 November 2026.
+- `AsyncResource::MakeCallback()` and the call that runs `setImmediate` use the Environment they already have, instead of looking it up again every time. [nodejs/node#67833](https://github.com/nodejs/node/pull/67833), merged on 18 December 2026.
 
 ## µWebSockets.js
 
@@ -37,11 +38,18 @@ Seventeen pull requests merged. Some of them:
 
 ## µWebSockets
 
-Four fixes to HTTP/1.1 conformance: a `Host` header with a path is refused, a bare LF in the trailers is a 400, a request target that is not visible ASCII is a 400, and `OPTIONS *` is accepted. [#1949](https://github.com/uNetworking/uWebSockets/pull/1949), [#1950](https://github.com/uNetworking/uWebSockets/pull/1950), [#1951](https://github.com/uNetworking/uWebSockets/pull/1951), [#1952](https://github.com/uNetworking/uWebSockets/pull/1952).
+Six fixes to HTTP/1.1 conformance. In the version Fulmine pins: a `Host` header with a path is refused, a bare LF in the trailers is a 400, a request target that is not visible ASCII is a 400, and `OPTIONS *` is accepted. [#1949](https://github.com/uNetworking/uWebSockets/pull/1949), [#1950](https://github.com/uNetworking/uWebSockets/pull/1950), [#1951](https://github.com/uNetworking/uWebSockets/pull/1951), [#1952](https://github.com/uNetworking/uWebSockets/pull/1952).
+
+Merged on 26 December 2026, after that version: an empty line before the request line is ignored, and `Expect: 100-Continue` is accepted also with the capital C, as Java's `HttpClient` writes it. [#1989](https://github.com/uNetworking/uWebSockets/pull/1989), [#1993](https://github.com/uNetworking/uWebSockets/pull/1993).
 
 And one crash: with a `dropped` handler that calls `ws->end()`, a client that floods PINGs and never reads got `dropped` again after `close`, a segfault in µWebSockets.js. [#1972](https://github.com/uNetworking/uWebSockets/pull/1972).
 
 µWebSockets and µWebSockets.js are the work of Alex Hultman ([uNetworking](https://github.com/uNetworking)), who reviewed and merged these changes.
+
+## Libraries
+
+- `fast-zlib`, which Fulmine uses to decompress request bodies, does not copy a big output twice: 4% to 12% less time from 32 KB to 1 MB. [fast-zlib#2](https://github.com/timotejroiko/fast-zlib/pull/2), released in 2.0.2.
+- `express-session` kept every request in memory until a full GC, because of how V8 in Node 24 and 26 allocates a function assigned to a property. We found it first in Fulmine's own `compression`. With Express 5 and a logged in user, memory goes from 212 to 104 MB on Node 24, and from 167 to 109 MB on Node 26. [expressjs/session#1165](https://github.com/expressjs/session/pull/1165), merged on 28 December 2026, after the 1.19.0 release.
 
 ## Fulmine
 
