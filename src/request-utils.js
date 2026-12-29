@@ -138,6 +138,65 @@ const discardedDuplicates = new Set([
     "user-agent"
 ]);
 
+/**
+ * One header off flat entries, repeats folded node's way. Not for set-cookie, whose folded form is an
+ * array.
+ *
+ * @param {string[]} entries name, value, name, value
+ * @param {string} name lowercase
+ * @returns {string|undefined}
+ */
+function foldedHeader(entries, name) {
+    let value;
+    for (let i = 0, len = entries.length; i < len; i += 2) {
+        if (entries[i] === name) {
+            if (value === undefined) {
+                value = entries[i + 1];
+            } else if (!discardedDuplicates.has(name)) {
+                value += (name === "cookie" ? "; " : ", ") + entries[i + 1];
+            }
+        }
+    }
+    return value;
+}
+
+/**
+ * The headers object of flat entries, repeats folded node's way: Set-Cookie an array, Cookie joined
+ * with "; ", discardedDuplicates first value only, the rest ", ".
+ *
+ * @param {string[]} entries name, value, name, value
+ * @returns {import("http").IncomingHttpHeaders}
+ */
+function foldHeaders(entries) {
+    // a plain object as node's, so Object.hasOwn keeps a header named "constructor" from
+    // folding into Object.prototype's member
+    /** @type {import("http").IncomingHttpHeaders} */
+    const headers = {};
+    for (let index = 0, len = entries.length; index < len; index += 2) {
+        const value = entries[index + 1];
+        const key = entries[index];
+        if (headers[key] !== undefined && Object.hasOwn(headers, key)) {
+            if (discardedDuplicates.has(key)) {
+                continue;
+            }
+            if (key === "cookie") {
+                headers[key] += "; " + value;
+            } else if (key === "set-cookie") {
+                /** @type {string[]} */ (headers[key]).push(value);
+            } else {
+                headers[key] += ", " + value;
+            }
+            continue;
+        }
+        if (key === "set-cookie") {
+            headers[key] = [value];
+        } else {
+            headers[key] = value;
+        }
+    }
+    return headers;
+}
+
 // The methods node's parser accepts, so the set a request can arrive with behind Express. uWS takes
 // any token, so without this `{"a":1}GET /path HTTP/1.1` is a request with `{"A":1}GET` as the
 // method. See _mustRefuse.
@@ -289,7 +348,8 @@ module.exports = {
     isMappedIPv4,
     mapsIPv4Peer,
     emptyAddress,
-    discardedDuplicates,
+    foldedHeader,
+    foldHeaders,
     KNOWN_METHODS,
     isAsciiTarget,
     endsWithChunked,

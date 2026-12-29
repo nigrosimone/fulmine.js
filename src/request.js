@@ -35,7 +35,8 @@ const {
     isMappedIPv4,
     mapsIPv4Peer,
     emptyAddress,
-    discardedDuplicates,
+    foldedHeader,
+    foldHeaders,
     KNOWN_METHODS,
     isAsciiTarget,
     endsWithChunked,
@@ -729,21 +730,7 @@ module.exports = class Request extends LazyReadable {
         if (this.#cachedHeaders) {
             return /** @type {string|undefined} */ (this.#cachedHeaders[name]);
         }
-        const entries = this.#rawHeadersEntries;
-        let value;
-        for (let i = 0, len = entries.length; i < len; i += 2) {
-            if (entries[i] === name) {
-                if (value === undefined) {
-                    value = entries[i + 1];
-                } else {
-                    if (discardedDuplicates.has(name)) {
-                        continue;
-                    }
-                    value += (name === "cookie" ? "; " : ", ") + entries[i + 1];
-                }
-            }
-        }
-        return value;
+        return foldedHeader(this.#rawHeadersEntries, name);
     }
 
     /** Once the response is finished or aborted, uWS has no body left to hand over. */
@@ -1508,8 +1495,7 @@ module.exports = class Request extends LazyReadable {
     }
 
     /**
-     * The headers as node presents them, repeats folded node's way: Set-Cookie an array, Cookie
-     * joined with "; ", discardedDuplicates first value only, the rest ", ". Built on first read.
+     * The headers as node presents them, repeats folded node's way. Built on first read.
      *
      * @returns {import("http").IncomingHttpHeaders}
      */
@@ -1517,33 +1503,7 @@ module.exports = class Request extends LazyReadable {
         if (this.#cachedHeaders) {
             return this.#cachedHeaders;
         }
-        // a plain object as node's, so Object.hasOwn keeps a header named "constructor" from
-        // folding into Object.prototype's member
-        /** @type {import("http").IncomingHttpHeaders} */
-        const headers = {};
-        const entries = this.#rawHeadersEntries;
-        for (let index = 0, len = entries.length; index < len; index += 2) {
-            const value = entries[index + 1];
-            const key = entries[index];
-            if (headers[key] !== undefined && Object.hasOwn(headers, key)) {
-                if (discardedDuplicates.has(key)) {
-                    continue;
-                }
-                if (key === "cookie") {
-                    headers[key] += "; " + value;
-                } else if (key === "set-cookie") {
-                    /** @type {string[]} */ (headers[key]).push(value);
-                } else {
-                    headers[key] += ", " + value;
-                }
-                continue;
-            }
-            if (key === "set-cookie") {
-                headers[key] = [value];
-            } else {
-                headers[key] = value;
-            }
-        }
+        const headers = foldHeaders(this.#rawHeadersEntries);
         this.#cachedHeaders = headers;
         return headers;
     }

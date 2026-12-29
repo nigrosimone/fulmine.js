@@ -28,7 +28,8 @@ const bodyParser = require("./body-parser.js");
 const compression = require("./compression.js");
 const { lazyRequire } = require("./lazy-require.js");
 const parseQuery = require("./parse-query.js");
-const { HEADER_VALUE_BUF, statusLine } = require("./response-utils.js");
+const { foldedHeader, foldHeaders } = require("./request-utils.js");
+const { HEADER_VALUE_BUF, statusText, invalidChunkError } = require("./response-utils.js");
 const { compressor, _collectChunks, _respond, _respondWhole, _respondWholeClosing } = require("./uws-utils.js");
 const parseMultipart = /** @type {() => typeof import("./multipart.js")} */ (lazyRequire("./multipart.js"));
 const {
@@ -38,6 +39,7 @@ const {
     validateHeaderValue,
     withUtf8Charset,
     internalized,
+    headersSentError,
     checkedStatus,
     MAX_RESERVED_BODY
 } = require("./utils.js");
@@ -68,6 +70,7 @@ const OCTET = "application/octet-stream";
 const bytesOf = (name) => Buffer.from(name);
 
 const CONTENT_LENGTH = bytesOf("content-length");
+const TRANSFER_ENCODING = bytesOf("transfer-encoding");
 
 // as express.text() and express.json()
 const DEFAULT_LIMIT = 100 * 1024;
@@ -75,8 +78,10 @@ const DEFAULT_LIMIT = 100 * 1024;
 // what options.body takes
 const BODY_FORMATS = new Set(["text", "json", "form", "multipart", "buffer", "lent", "stream"]);
 
-// keeps a BOM, as express.text() does
-const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
+// drops a BOM, as express.text() does
+const UTF8 = new TextDecoder("utf-8");
+// the pairs of a form, as express.urlencoded()
+const PARAMETER_LIMIT = 1000;
 
 const NO_PARAMS = /** @type {Record<string, string>} */ (/** @type {unknown} */ (Object.freeze({ __proto__: null })));
 
@@ -90,9 +95,9 @@ class LiteRequest {
     /**
      * @param {any} req µWS's, good until the handler returns
      * @param {any} route
-     * @param {string} rawQuery
+     * @param {string|undefined} rawQuery undefined without a "?"
      * @param {Record<string, string>} params
-     * @param {{url?: string, method?: string, headers?: Record<string, string>, entries?: string[]}|null} kept
+     * @param {{url?: string, method?: string, headers?: Record<string, any>, entries?: string[]}|null} kept
      */
     constructor(req, route, rawQuery, params, kept) {
         this._req = req;
@@ -110,10 +115,10 @@ class LiteRequest {
 
     /** @returns {Record<string, any>} parsed on the first read */
     get query() {
-        return (this._query ??= parseQuery(this._rawQuery));
+        return (this._query ??= parseQuery(this._rawQuery ?? ""));
     }
 
-    /** @returns {Record<string, string>|undefined} what the route keeps, see keep() */
+    /** @returns {any} what the route keeps, see keep() */
     get headers() {
         const kept = this._kept;
         if (kept?.entries !== undefined && kept.headers === undefined) {
@@ -138,7 +143,7 @@ class LiteRequest {
 
     /** @returns {string} */
     get url() {
-        return this._rawQuery === "" ? this.path : `${this.path}?${this._rawQuery}`;
+        return this._rawQuery === undefined ? this.path : `${this.path}?${this._rawQuery}`;
     }
 
     /**
@@ -146,7 +151,15 @@ class LiteRequest {
      * @returns {string|undefined}
      */
     get(name) {
-        const key = name.toLowerCase();
+        const lower = name.toLowerCase();
+        const key = lower === "referrer" ? "referer" : lower;
+        const entries = this._kept?.entries;
+        if (entries !== undefined) {
+            // all of them are here, and µWS gives only the first of a repeated one. The object when it is
+            // made: middleware can write on it
+            const made = /** @type {any} */ (this._kept).headers;
+            return made === undefined && key !== "set-cookie" ? foldedHeader(entries, key) : this.headers[key];
+        }
         if (this._req !== null) {
             return this._req.getHeader(key) || undefined;
         }
@@ -216,6 +229,9 @@ class LiteResponse {
             }
             return this;
         }
+        if ((this._flags & ANSWERED) !== 0) {
+            throw headersSentError("set");
+        }
         const name = field.toLowerCase();
         if (name === "content-type") {
             return this._setType(field, value);
@@ -250,11 +266,16 @@ class LiteResponse {
     }
 
     /**
+     * node's, so a content-type goes out as it is written.
+     *
      * @param {string} name
      * @param {string|number|string[]} value
      * @returns {this}
      */
     setHeader(name, value) {
+        if (name.length === "content-type".length && name.toLowerCase() === "content-type") {
+            return this._writeType(name, String(value));
+        }
         return this.set(name, /** @type {any} */ (value));
     }
 
@@ -301,7 +322,18 @@ class LiteResponse {
      * @returns {this}
      */
     _setType(field, value) {
-        const type = contentTypeSet(String(value)) || "false";
+        return this._writeType(field, contentTypeSet(String(value)) || "false");
+    }
+
+    /**
+     * @param {string} field
+     * @param {string} type
+     * @returns {this}
+     */
+    _writeType(field, type) {
+        if ((this._flags & ANSWERED) !== 0) {
+            throw headersSentError("set");
+        }
         // the known ones are already bytes, and end() and a Buffer write it as it is
         if (HEADER_VALUE_BUF[type] === undefined) {
             validateHeaderValue(field, type);
@@ -317,16 +349,16 @@ class LiteResponse {
     send(body) {
         if (typeof body === "string") {
             const type = this._type;
-            return this._finish(
+            return this._answer(
                 type === null ? HTML : type === JSON_UTF8 || type === TEXT ? type : withUtf8Charset(type),
                 body
             );
         }
         if (body === undefined || body === null) {
-            return this._finish(this._type, "");
+            return this._answer(this._type, "");
         }
         if (body instanceof Uint8Array) {
-            return this._finish(this._type ?? OCTET, body);
+            return this._answer(this._type ?? OCTET, body);
         }
         if (typeof body === "object" || typeof body === "number" || typeof body === "boolean") {
             return this.json(body);
@@ -340,8 +372,12 @@ class LiteResponse {
      */
     json(body) {
         const type = this._type;
-        const json = JSON.stringify(body) ?? "";
-        return this._finish(type === null || type === JSON_UTF8 ? JSON_UTF8 : withUtf8Charset(type), json);
+        const json = JSON.stringify(body);
+        if (json === undefined) {
+            // send(undefined) to Express: no body, and the type stays as it was written
+            return this._answer(type ?? JSON_UTF8, "");
+        }
+        return this._answer(type === null || type === JSON_UTF8 ? JSON_UTF8 : withUtf8Charset(type), json);
     }
 
     /**
@@ -353,7 +389,14 @@ class LiteResponse {
             this._bus.out.end(body);
             return this;
         }
-        return this._finish(this._type, body ?? "");
+        if (typeof body !== "string" && !(body instanceof Uint8Array)) {
+            // here: µWS throws on it when the answer is marked as sent, and the client waits
+            if (body) {
+                throw invalidChunkError(body);
+            }
+            body = "";
+        }
+        return this._finish(this._type, body);
     }
 
     /**
@@ -368,6 +411,9 @@ class LiteResponse {
     write(chunk, encoding, callback) {
         const bus = this._emitter();
         if (bus.out === null) {
+            if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) {
+                throw invalidChunkError(chunk);
+            }
             this._open(bus);
         }
         return bus.out.write(chunk, encoding, callback);
@@ -377,7 +423,7 @@ class LiteResponse {
     _open(bus) {
         const flags = this._flags;
         if ((flags & ANSWERED) !== 0) {
-            throw new Error("Cannot set headers after they are sent to the client");
+            throw headersSentError("set");
         }
         this.statusCode = checkedStatus(this.statusCode);
         this._flags = flags | ANSWERED;
@@ -393,7 +439,7 @@ class LiteResponse {
         if (status === 204 || status === 304) {
             // as _finish: no body goes out, so what is written is thrown away
             out.resume();
-            _respondWhole(this._res, status, this._headers, null, undefined, (flags & LATE) === 0);
+            _respondWhole(this._res, status, this._headers, this._type, undefined, (flags & LATE) === 0);
             return;
         }
         const type = this._type;
@@ -477,7 +523,23 @@ class LiteResponse {
      */
     sendStatus(code) {
         this.status(code);
-        return this._finish(TEXT, statusLine(code).slice(4));
+        return this._answer(TEXT, statusText(code));
+    }
+
+    /**
+     * What send() and json() make of a status with no body, as Express: 204 and 304 have no header
+     * describing one either. end() leaves the headers as they are, node's way.
+     *
+     * @param {string|null} type
+     * @param {string|Uint8Array} body
+     * @returns {this}
+     */
+    _answer(type, body) {
+        const status = this.statusCode;
+        if (status === 204 || status === 304) {
+            return this._finish(null, "");
+        }
+        return this._finish(type, status === 205 ? "" : body);
     }
 
     /**
@@ -488,7 +550,7 @@ class LiteResponse {
     _finish(type, body) {
         const flags = this._flags;
         if ((flags & ANSWERED) !== 0) {
-            throw new Error("Cannot set headers after they are sent to the client");
+            throw headersSentError("set");
         }
         const status = checkedStatus(this.statusCode);
         this._flags = flags | ANSWERED;
@@ -498,8 +560,7 @@ class LiteResponse {
         const res = this._res;
         const compress = this.req._route.compress;
         if (status === 204 || status === 304) {
-            // no body and no header describing one, as Express
-            _respondWhole(res, status, this._headers, null, undefined, (flags & LATE) === 0);
+            _respondWhole(res, status, this._headers, type, undefined, (flags & LATE) === 0);
         } else if (compress !== null && type !== null && compression._isCompressible(type)) {
             compress._deliver(res, status, this._headers, type, body, this._encoding, (flags & LATE) === 0);
         } else {
@@ -518,7 +579,7 @@ class LiteResponse {
      */
     _refuse(status) {
         this.statusCode = status;
-        this._finish(TEXT, statusLine(status).slice(4));
+        this._finish(TEXT, statusText(status));
     }
 
     /**
@@ -763,7 +824,12 @@ function onBody(body) {
         // µWS's memory, as req: for a handler that is done with it before returning
         request.body = Buffer.from(body);
     } else if (format === "form") {
-        request.body = parseQuery(UTF8.decode(body));
+        const form = bodyParser._parseForm(UTF8.decode(body), PARAMETER_LIMIT);
+        if (form === undefined) {
+            response._refuse(413);
+            return;
+        }
+        request.body = form;
     } else if (format === "multipart") {
         // copied, the files are views on it and µWS neuters it on return
         const parsed = parseMultipart()(
@@ -867,30 +933,14 @@ function allHeaders(req) {
 }
 
 /**
- * @param {string[]} entries what allHeaders() kept
- * @returns {Record<string, string>}
- */
-function foldHeaders(entries) {
-    /** @type {any} */
-    const headers = { __proto__: null };
-    for (let i = 0; i < entries.length; i += 2) {
-        const name = entries[i];
-        const seen = headers[name];
-        headers[name] =
-            seen === undefined ? entries[i + 1] : `${seen}${name === "cookie" ? "; " : ", "}${entries[i + 1]}`;
-    }
-    return headers;
-}
-
-/**
  * What the route declared it reads after req is gone.
  *
  * @param {any} route
  * @param {any} req
- * @returns {{url?: string, method?: string, headers?: Record<string, string>, entries?: string[]}}
+ * @returns {{url?: string, method?: string, headers?: Record<string, any>, entries?: string[]}}
  */
 function keep(route, req) {
-    /** @type {{url?: string, method?: string, headers?: Record<string, string>, entries?: string[]}} */
+    /** @type {{url?: string, method?: string, headers?: Record<string, any>, entries?: string[]}} */
     const kept = {};
     if (route.keepUrl) {
         kept.url = req.getUrl();
@@ -956,7 +1006,10 @@ function makeLiteRoute(method, path, options, handler) {
     if (typeof wantedHeaders !== "boolean" && !Array.isArray(wantedHeaders)) {
         throw new TypeError("app.uwsLite() option headers must be an array of names, true for all of them, or false");
     }
-    let headers = Array.isArray(wantedHeaders) ? wantedHeaders.map((name) => name.toLowerCase()) : null;
+    // "referrer" as req.get() reads it
+    let headers = Array.isArray(wantedHeaders)
+        ? wantedHeaders.map((name) => name.toLowerCase().replace(/^referrer$/, "referer"))
+        : null;
     const keepAll = wantedHeaders === true || use.length !== 0;
     const multipart = format === "multipart";
     // the boundary is in the content-type, read after req is gone
@@ -989,6 +1042,11 @@ function makeLiteRoute(method, path, options, handler) {
 
     /** @type {(res: any, req: any) => void} */
     const uws = (res, req) => {
+        if (any && req.getCaseSensitiveMethod() === "HEAD") {
+            // the Express half answers it, µWS would write the body too
+            req.setYield(true);
+            return;
+        }
         const rawQuery = req.getQuery();
         const params = hasParams ? readParams(req, names, nameBytes) : NO_PARAMS;
         const encoding = compress === null ? "" : compress.negotiate(req);
@@ -1005,8 +1063,15 @@ function makeLiteRoute(method, path, options, handler) {
             // as express.multipart(): another type is not read, and req.body stays undefined
             start(res, request, response);
         } else {
-            const declared = Number(req.getHeader(CONTENT_LENGTH));
+            const length = req.getHeader(CONTENT_LENGTH);
+            const unframed = length === "" && req.getHeader(TRANSFER_ENCODING) === "";
+            const declared = Number(length);
             request._req = null;
+            if (unframed) {
+                // no body at all, not an empty one: req.body stays undefined, as with the body parsers
+                start(res, request, response);
+                return;
+            }
             if (declared > limit) {
                 // as raw-body, refused before reading: collectBody reads up to the limit first, a MB
                 // per client under a flood
@@ -1041,7 +1106,9 @@ function makeLiteRoute(method, path, options, handler) {
             buffer: bodyParser.raw,
             lent: bodyParser.raw
         };
-        before.push(multipart ? bodyParser.multipart({ limit }) : parsers[format]({ type: () => true, limit }));
+        // on every method, as over µWS: the route asked for the body
+        const shared = /** @type {any} */ ({ limit, _everyMethod: true });
+        before.push(multipart ? bodyParser.multipart(shared) : parsers[format]({ ...shared, type: () => true }));
     }
     return { uws, express: [...before, ...use, handler], verb: any ? "all" : lower === "del" ? "delete" : lower };
 }

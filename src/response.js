@@ -65,6 +65,7 @@ const {
     HEADER_NAME_BUF,
     HEADER_VALUE_BUF,
     statusLineBytes,
+    statusText,
     invalidChunkError
 } = require("./response-utils.js");
 
@@ -921,9 +922,7 @@ module.exports = class Response extends LazyWritable {
      * @returns {this}
      */
     sendStatus(code) {
-        return this.status(code)
-            .type("txt")
-            .send(statuses.message[code] || String(code));
+        return this.status(code).type("txt").send(statusText(code));
     }
 
     /**

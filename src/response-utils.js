@@ -123,6 +123,16 @@ function statusLineBytes(code, text) {
 }
 
 /**
+ * The text sendStatus() answers with.
+ *
+ * @param {number} code
+ * @returns {string}
+ */
+function statusText(code) {
+    return statuses.message[code] || String(code);
+}
+
+/**
  * The TypeError node throws for a chunk that is not a string, a Buffer or a Uint8Array, worded as
  * node words it.
  *
@@ -164,5 +174,6 @@ module.exports = {
     HEADER_VALUE_BUF,
     statusLine,
     statusLineBytes,
+    statusText,
     invalidChunkError
 };

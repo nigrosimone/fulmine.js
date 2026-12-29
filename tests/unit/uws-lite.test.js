@@ -69,6 +69,17 @@ const uploads = (req, res) =>
         files: req.files?.map((f) => [f.fieldname, f.originalname, f.mimetype, f.size, f.buffer.toString()]) ?? null
     });
 
+const REFERER = { headers: { referer: "http://x/" } };
+const later = (handler) => async (req, res) => {
+    await null;
+    handler(req, res);
+};
+const writes = (before) => (req, res) => {
+    before(res);
+    res.write("x");
+    res.end();
+};
+
 const CASES = [
     ["a string is html", {}, (req, res) => res.send("hi"), "/r"],
     ["res.type with a name", {}, (req, res) => res.type("txt").send("hi"), "/r"],
@@ -106,16 +117,39 @@ const CASES = [
     ],
     ["a query", {}, (req, res) => res.json(req.query), "/r?a=1&a=2&b=x%20y&c=+"],
     ["req.path and req.url", {}, (req, res) => res.json([req.path, req.url, req.method]), "/r?a=1"],
+    ["req.url without a query", {}, (req, res) => res.json([req.path, req.url, req.query]), "/r"],
+    ["req.url without a query, kept", { url: true }, later((req, res) => res.json([req.path, req.url])), "/r"],
+    ["req.get as referrer", {}, (req, res) => res.json([req.get("Referrer"), req.get("referer")]), "/r", REFERER],
+    [
+        "req.get as referrer, kept",
+        { headers: ["Referrer"] },
+        later((req, res) => res.json([req.get("Referrer"), req.get("referer")])),
+        "/r",
+        REFERER
+    ],
     ["a header", {}, (req, res) => res.send(String(req.get("X-Test"))), "/r", { headers: { "x-test": "v" } }],
     ["no such header", {}, (req, res) => res.send(String(req.get("x-none"))), "/r"],
     ["a text body", { body: "text" }, (req, res) => res.json(req.body), "/r", POST("héllo")],
     ["a BOM", { body: "text" }, (req, res) => res.json(req.body), "/r", POST("﻿x")],
+    ["a BOM before json", { body: "json" }, (req, res) => res.json(req.body), "/r", POST('\ufeff{"a":1}')],
+    ["a BOM before a form", { body: "form" }, (req, res) => res.json(req.body), "/r", POST("\ufeffa=1")],
     ["a json body", { body: "json" }, (req, res) => res.json(req.body), "/r", POST('{"a":1}')],
     ["a form", { body: "form" }, (req, res) => res.json(req.body), "/r", POST("a=1&b=2&a=3")],
+    ["a form with odd names", { body: "form" }, (req, res) => res.json(req.body), "/r", POST("=1&a[]=1&a[b]=2&c")],
     ["bytes", { body: "buffer" }, (req, res) => res.send(req.body), "/r", POST("abc")],
     ["limit as a string", { body: "text", limit: "1kb" }, (req, res) => res.send(req.body), "/r", POST("abc")],
     ["empty json", { body: "json" }, (req, res) => res.json(req.body), "/r", POST("")],
     ["empty text", { body: "text" }, (req, res) => res.json(req.body), "/r", POST("")],
+    ["sendStatus of a code with no name", {}, (req, res) => res.sendStatus(599), "/r"],
+    ["sendStatus(205)", {}, (req, res) => res.sendStatus(205), "/r"],
+    ["send() with a 205", {}, (req, res) => res.status(205).send({ a: 1 }), "/r"],
+    ["send() with a 304", {}, (req, res) => res.status(304).type("txt").send("x"), "/r"],
+    ["end() with a 304 keeps the type", {}, (req, res) => res.status(304).type("txt").end("x"), "/r"],
+    ["write() with a 204 keeps the type", {}, writes((res) => res.status(204).type("txt")), "/r"],
+    ["json() of nothing", {}, (req, res) => res.json(undefined), "/r"],
+    ["json() of nothing and a type", {}, (req, res) => res.setHeader("Content-Type", "a/b") && res.json(), "/r"],
+    ["setHeader() of a content-type", {}, writes((res) => res.setHeader("content-type", "text/plain")), "/r"],
+    ["end(false)", {}, (req, res) => res.end(false), "/r"],
     ["multipart", { body: "multipart" }, uploads, "/r", POST(FORM, "multipart/form-data; boundary=b")],
     ["multipart of another type", { body: "multipart" }, uploads, "/r", POST(FORM, "text/plain")]
 ];
@@ -142,6 +176,118 @@ for (const [name, options, handler, url, init] of CASES) {
         assert.deepStrictEqual(actual, expected);
     });
 }
+
+test("what end() and write() do not take answers 500, the client waited or the process ended", async () => {
+    const app = await serve((a) => {
+        a.uwsLite.get("/end", (req, res) => res.end(5));
+        a.uwsLite.get(
+            "/later",
+            later((req, res) => res.end({ a: 1 }))
+        );
+        a.uwsLite.get("/write", (req, res) => res.write(5));
+        a.uwsLite.post("/form", { body: "form" }, (req, res) => res.json(req.body));
+    });
+    for (const path of ["/end", "/later", "/write"]) {
+        assert.strictEqual((await call(app.port, path, { signal: AbortSignal.timeout(2000) })).status, 500, path);
+    }
+    // express.urlencoded() refuses these
+    assert.strictEqual((await call(app.port, "/form", POST("a=1&".repeat(1001)))).status, 413);
+    await app.close();
+});
+
+test("a header set after the answer throws, as Express", async () => {
+    const seen = { plain: [], lite: [] };
+    const app = await serve((a) => {
+        for (const [name, codes] of Object.entries(seen)) {
+            const handler = (req, res) => {
+                res.send("x");
+                const late = [
+                    () => res.set("x-a", "1"),
+                    () => res.type("txt"),
+                    () => res.setHeader("Content-Type", "a/b"),
+                    () => res.send("again")
+                ];
+                for (const call of late) {
+                    try {
+                        call();
+                        codes.push("nothing");
+                    } catch (err) {
+                        codes.push(err.code);
+                    }
+                }
+            };
+            if (name === "plain") a.get("/plain", handler);
+            else a.uwsLite.get("/lite", handler);
+        }
+    });
+    await call(app.port, "/plain");
+    await call(app.port, "/lite");
+    await app.close();
+    assert.deepStrictEqual(seen.lite, seen.plain);
+    assert.strictEqual(seen.lite[0], "ERR_HTTP_HEADERS_SENT");
+});
+
+test("with every header kept a repeated one is joined and an empty one is empty, before and after an await", async () => {
+    const lines = "X-A: 1\r\nX-A: 2\r\nX-Empty:\r\nUser-Agent: a\r\nUser-Agent: b\r\nCookie: a=1\r\nCookie: b=2\r\n";
+    const read = (req) => ["x-a", "x-empty", "user-agent", "cookie", "x-none"].map((name) => req.get(name) ?? null);
+    const handler = async (req, res) => {
+        const before = read(req);
+        await null;
+        res.json([before, read(req), req.headers["user-agent"]]);
+    };
+    const app = await serve((a) => {
+        a.get("/plain", handler);
+        a.uwsLite.get("/lite", { headers: true }, handler);
+    });
+    const [plain, lite] = await Promise.all(
+        ["/plain", "/lite"].map((path) => raw(app.port, `GET ${path} HTTP/1.1\r\nHost: x\r\n${lines}\r\n`))
+    );
+    await app.close();
+    const body = (answer) => answer.slice(answer.indexOf("\r\n\r\n") + 4);
+    assert.deepStrictEqual(JSON.parse(body(lite)), JSON.parse(body(plain)));
+    assert.deepStrictEqual(JSON.parse(body(lite))[0], ["1, 2", "", "a", "a=1; b=2", null]);
+});
+
+test("without a body req.body is undefined, as with the body parsers, and an empty one is not", async () => {
+    const app = await serve((a) => {
+        for (const body of ["text", "json", "form", "multipart", "buffer", "lent"]) {
+            a.uwsLite.post("/" + body, { body }, (req, res) => res.send(String(req.body === undefined)));
+        }
+    });
+    for (const body of ["text", "json", "form", "multipart", "buffer", "lent"]) {
+        const type = body === "multipart" ? "Content-Type: multipart/form-data; boundary=b\r\n" : "";
+        const head = `POST /${body} HTTP/1.1\r\nHost: x\r\n${type}`;
+        assert.match(await raw(app.port, head + "\r\n"), /true$/, body);
+        if (body !== "multipart") {
+            assert.match(await raw(app.port, head + "Content-Length: 0\r\n\r\n"), /false$/, body);
+            const chunked = head + "Transfer-Encoding: chunked\r\n\r\n0\r\n\r\n";
+            assert.match(await raw(app.port, chunked), /false$/, body);
+        }
+    }
+    await app.close();
+});
+
+test("a HEAD on an all() route has no body, the bytes were read as the next answer", async () => {
+    const app = await serve((a) => a.uwsLite.all("/r", (req, res) => res.type("txt").send(`${req.method} body`)));
+    const answer = await raw(app.port, "HEAD /r HTTP/1.1\r\nHost: x\r\n\r\nPUT /r HTTP/1.1\r\nHost: x\r\n\r\n");
+    await app.close();
+    const [head, next] = answer.split("\r\n\r\n");
+    assert.match(head, /^HTTP\/1\.1 200 OK\r\n[\s\S]*Content-Length: 9$/i);
+    assert.match(next, /^HTTP\/1\.1 200 OK/);
+    assert.match(answer, /PUT body$/);
+});
+
+test("the body of a DELETE reaches the handler where µWS is not in front", async () => {
+    const app = express();
+    app.uwsLite.delete("/r", { body: "json" }, (req, res) => res.json(req.body));
+    const server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, () => resolve(undefined)));
+    const { port } = /** @type {import("net").AddressInfo} */ (server.address());
+    const answer = await call(port, "/r", { ...POST('{"a":1}'), method: "DELETE" });
+    server.closeAllConnections();
+    server.close();
+    assert.strictEqual(answer.body, '{"a":1}');
+});
 
 test("a parameter is decoded and has the name of the path", async () => {
     const app = await serve((a) => {
@@ -506,7 +652,8 @@ test("cork: left to µWS while it holds one, asked for after the handler returne
     res.collectBody = (limit, done) => {
         collected = done;
     };
-    makeLiteRoute("post", "/", { body: "text" }, (req, r) => r.send("x")).uws(res, fakeReq);
+    const post = { ...fakeReq, getHeader: (name) => (String(name) === "content-length" ? "1" : "") };
+    makeLiteRoute("post", "/", { body: "text" }, (req, r) => r.send("x")).uws(res, post);
     collected(new ArrayBuffer(1));
     assert.deepStrictEqual(calls, ["end"]);
 });
@@ -547,7 +694,8 @@ function compressedCorkProbe(accept) {
             finish();
         }
     };
-    const req = { getQuery: () => "", getUrl: () => "/", getHeader: () => accept, forEach() {} };
+    const getHeader = (name) => (String(name) === "content-length" ? "0" : accept);
+    const req = { getQuery: () => "", getUrl: () => "/", getHeader, forEach() {} };
     return { state, res, req, done };
 }
 
