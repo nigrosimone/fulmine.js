@@ -345,6 +345,16 @@ function applySet(method, args, headers) {
 }
 
 /**
+ * A literal res.status() takes: "200" and 1000 throw there, so the handler has to run.
+ *
+ * @param {any} [node]
+ * @returns {boolean}
+ */
+function isStatusLiteral(node) {
+    return node?.type === "Literal" && Number.isInteger(node.value) && node.value >= 100 && node.value <= 999;
+}
+
+/**
  * The status and the headers the calls set, in first-written order; null when one is not a
  * literal this can read.
  *
@@ -358,7 +368,7 @@ function readStatusAndHeaders(callExprs, headers) {
     let sendStatusUsed = false;
     for (const call of callExprs) {
         if (call.obj.propertyName === "status") {
-            if (call.arguments[0].type !== "Literal") {
+            if (!isStatusLiteral(call.arguments[0])) {
                 return null;
             }
             statusCode = call.arguments[0].value;
@@ -387,7 +397,7 @@ function readStatusAndHeaders(callExprs, headers) {
                 headers.push([args[0].value, String(args[1].value)]);
                 break;
             case "sendStatus":
-                if (args[0].type !== "Literal") {
+                if (!isStatusLiteral(args[0])) {
                     return null;
                 }
                 statusCode = args[0].value;
@@ -889,6 +899,15 @@ function readAnswer(cb, app) {
         return null;
     }
     const { fn, args } = handler;
+    // a parser of the application's own may throw or count its calls, so reading the query is not free.
+    // A destructured req always names it, readParamNames takes no other
+    if (
+        typeof app.get("query parser") === "function" &&
+        (fn.params[0].type === "ObjectPattern" ||
+            filterNodes(fn, (node) => node.type === "Identifier" && node.name === "query").length !== 0)
+    ) {
+        return null;
+    }
     const names = readParamNames(fn, args);
     if (names === null) {
         return null;
