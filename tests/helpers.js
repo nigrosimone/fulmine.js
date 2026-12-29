@@ -5,6 +5,8 @@
 // were not, and three real faults were sitting in that gap, including an ETag that did not match
 // the body it was sent with.
 
+const http = require("http");
+
 // Compared by value on every fetchTest call.
 const COMPARED_HEADERS = [
     "content-type",
@@ -165,4 +167,23 @@ function inspectRequest(req, res, next) {
     next();
 }
 
-module.exports = { fetchTest, sequential, inspectRequest, COMPARED_HEADERS, PRESENCE_ONLY_HEADERS };
+/**
+ * Whether end() of this node sends what cork() holds. Not all of them do, 22 and the first 24 lose it,
+ * and there Express has nothing to compare with.
+ *
+ * @returns {Promise<boolean>}
+ */
+async function corkedBytesGoOut() {
+    const server = http.createServer((req, res) => {
+        res.cork();
+        res.write("one ");
+        res.end("two");
+    });
+    await new Promise((resolve) => server.listen(0, () => resolve(undefined)));
+    const { port } = /** @type {import("net").AddressInfo} */ (server.address());
+    const body = await (await fetch(`http://localhost:${port}/`, { headers: { connection: "close" } })).text();
+    server.close();
+    return body === "one two";
+}
+
+module.exports = { fetchTest, sequential, inspectRequest, corkedBytesGoOut, COMPARED_HEADERS, PRESENCE_ONLY_HEADERS };

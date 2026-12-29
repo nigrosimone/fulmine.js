@@ -3,6 +3,7 @@
 
 const http = require("http");
 const express = require("express");
+const { corkedBytesGoOut } = require("../../helpers.js");
 
 const app = express();
 app.set("etag", false);
@@ -91,7 +92,8 @@ const ask = (path) =>
     });
 
 app.listen(13333, async () => {
-    for (const path of ["/sync", "/later", "/twice", "/length", "/204", "/uncorked", "/nothing-held", "/head"]) {
+    const held = (await corkedBytesGoOut()) ? ["/sync", "/later", "/twice", "/head"] : [];
+    for (const path of [...held, "/length", "/204", "/uncorked", "/nothing-held"]) {
         await ask(path);
     }
     process.exit(0);

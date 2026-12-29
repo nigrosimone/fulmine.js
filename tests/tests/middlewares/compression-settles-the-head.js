@@ -5,7 +5,7 @@
 
 const express = require("express");
 const compression = express.compression || require("compression");
-const { fetchTest, sequential } = require("../../helpers.js");
+const { corkedBytesGoOut, fetchTest, sequential } = require("../../helpers.js");
 
 const app = express();
 app.set("etag", false);
@@ -53,8 +53,9 @@ app.get("/cork", (req, res) => {
 });
 
 app.listen(13333, async () => {
+    const cork = (await corkedBytesGoOut()) ? ["/cork"] : [];
     await sequential(
-        ["/send", "/end", "/small", "/write", "/cork"].flatMap((path) =>
+        ["/send", "/end", "/small", "/write", ...cork].flatMap((path) =>
             ["gzip", "identity"].map((accept) => async () => {
                 const res = await fetchTest("http://localhost:13333" + path, {
                     headers: { "accept-encoding": accept }

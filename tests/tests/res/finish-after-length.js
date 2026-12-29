@@ -13,7 +13,11 @@ const log = (res) => {
         res.on(name, () => events.push(`${name} ${res.writableFinished}`));
     }
     res.on("error", (err) => events.push("error " + err.code));
-    setTimeout(() => console.log(events.join(", ")), 60);
+    // apart, whether it comes before "finish" changes with node's version
+    setTimeout(() => {
+        const called = events.filter((event) => event === "callback").length;
+        console.log(events.filter((event) => event !== "callback").join(", ") + `, ${called} callbacks`);
+    }, 60);
     return events;
 };
 
@@ -57,11 +61,11 @@ app.get("/pipeline", (req, res) => {
         events.push("pipeline " + (err ? err.code : "done"));
     });
 });
-// a second end() has its callback called too
+// a second end() has its callback called too, with an error or not as node's version says
 app.get("/twice", (req, res) => {
     const events = log(res);
     res.end("abc", () => events.push("first"));
-    res.end((err) => events.push("second " + (err ? err.code : "no error")));
+    res.end(() => events.push("second"));
     setTimeout(() => events.sort(), 40);
 });
 
