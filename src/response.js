@@ -137,6 +137,9 @@ class ResponseStream {
     /** Whether a flush is booked for the end of this turn. */
     flushBooked = false;
 
+    /** Whether uWS was handed a chunk, which is what makes it write Transfer-Encoding. */
+    wrote = false;
+
     /**
      * Whether the application set Transfer-Encoding: chunked itself. The body then goes out
      * through uWS's write(), which frames it and writes the header, and no Content-Length is
@@ -456,6 +459,7 @@ module.exports = class Response extends LazyWritable {
         stream.queued = null;
         stream.queuedBytes = 0;
 
+        stream.wrote = true;
         const ok = this._res.write(body);
         if (ok) {
             this.writingChunk = false;
@@ -992,10 +996,16 @@ module.exports = class Response extends LazyWritable {
             // length, or the application asked for chunked framing, and uWS's end() would append one.
             // An empty body under that header takes end() below: uWS frames nothing without a write()
             this.#flushQueued(null);
-            if (data && this._hasBody) {
+            if (this._hasBody && data) {
                 this._res.write(data);
+                this._res.endWithoutBody();
+            } else if (this._hasBody && (this.#stream === null || !this.#stream.wrote)) {
+                // flushHeaders() or write("") and nothing after: with no chunk uWS framed nothing, and the
+                // client waited for the connection to close. This end() writes a length of 0
+                this._res.end("", closeConnection);
+            } else {
+                this._res.endWithoutBody();
             }
-            this._res.endWithoutBody();
         } else {
             if (!this._hasBody) {
                 if (userChunked) {

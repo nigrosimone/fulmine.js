@@ -121,6 +121,10 @@ function handlerFor(kind, id) {
             return (req, res) => {
                 res.type("txt").status(id === "r1" ? 204 : 200);
                 if (id === "r2" || req.method === "HEAD") res.set("Content-Length", "12");
+                if (id === "r3") {
+                    res.flushHeaders();
+                    return res.end();
+                }
                 res.write("first ");
                 setImmediate(() => res.end("second"));
             };
