@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.35.1](https://github.com/nigrosimone/fulmine.js/compare/v5.35.0...v5.35.1) (2026-12-29)
+
+### Bug Fixes
+
+* **body-parser:** a negative limit refuses the empty and the compressed body, and 413 comes before the charset ([228ac7e](https://github.com/nigrosimone/fulmine.js/commit/228ac7e42c1126d2d4358b066dc1bfc3657346c6))
+* **body-parser:** limit: NaN is refused when the parser is built, as Express, it disabled the limit ([ea88e69](https://github.com/nigrosimone/fulmine.js/commit/ea88e69fc00566d52d4aa34eb343d6c2589b7583))
+* **body:** with limit: Infinity a huge content-length stopped the process, uwsUtils reads with collectBody ([6a5c2e0](https://github.com/nigrosimone/fulmine.js/commit/6a5c2e0de3697f3da0ff6de1124b10597bbdc075))
+* **compression:** options zlib refuses answer 500 as with the npm package, the request was left hanging ([d008c1b](https://github.com/nigrosimone/fulmine.js/commit/d008c1b22805fee4aa9995fd76afa73e1c07638b))
+* **declarative:** an invalid literal status and a query parser of the application are not compiled away ([3321ad4](https://github.com/nigrosimone/fulmine.js/commit/3321ad48ae6f5813cc81df02f2d79cb3be95708b))
+* **response:** a res.statusCode node refuses throws and answers 500, it was written as a broken status line ([46f90d5](https://github.com/nigrosimone/fulmine.js/commit/46f90d52f73939d1ecf81582fda752b1e0c81bac))
+* **response:** an empty end() after flushHeaders() has a length, the client waited for the close ([9480f1d](https://github.com/nigrosimone/fulmine.js/commit/9480f1d802466ef89bc56a4d12d8e4c1665b8bee))
+* **response:** write() on a HEAD, a 204 or a 304 sends no byte, the next answer started with them ([532801d](https://github.com/nigrosimone/fulmine.js/commit/532801d0fa0aeecce6d8cc7f7ec9a4195d72f0f3))
+* **response:** write() then end(data) with a Content-Length ended the process when the handler was synchronous ([80e350c](https://github.com/nigrosimone/fulmine.js/commit/80e350c5ae4353708b52cd6f40e0a9ecb7357c97))
+
 ## [5.35.0](https://github.com/nigrosimone/fulmine.js/compare/v5.34.8...v5.35.0) (2026-12-26)
 
 ### Features
