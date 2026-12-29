@@ -55,7 +55,8 @@
         "integrations:install": "npm --prefix integrations install",
         "fuzz:wire": "node tools/wire-fuzz.js",
         "fuzz:headers": "node tools/header-fuzz.js",
-        "fuzz:session": "node tools/session-fuzz.js"
+        "fuzz:session": "node tools/session-fuzz.js",
+        "fuzz:stream": "node tools/stream-fuzz.js"
     },
     "engines": {
         "node": ">=22"

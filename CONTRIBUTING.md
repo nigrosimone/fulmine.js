@@ -37,6 +37,7 @@ npm run fuzz -- --self    # the same, against itself with the optimizer off
 npm run fuzz:wire         # the request bytes written by hand, compared against node's parser
 npm run fuzz:headers      # every value that breaks a header block, through the methods that write one
 npm run fuzz:session      # a sequence down one keep-alive connection, and down one connection each
+npm run fuzz:stream       # req and res used as node streams, in any order and at any time
 
 npm run benchmark:compare -- --duration 20      # against Express, scenario by scenario
 npm run benchmark:ab -- --against main          # this working tree against another revision
@@ -233,14 +234,16 @@ which is why it is worth running over the whole comparison corpus and not only o
 applications, the corpus already holds the view engines, sessions, uploads and real middleware
 nobody would think to generate.
 
-Three more fuzzers take the surfaces `fuzz.js` cannot reach through `fetch`. `fuzz:wire` writes the
+Four more fuzzers take the surfaces `fuzz.js` cannot reach through `fetch`. `fuzz:wire` writes the
 request bytes by hand, since undici will not send a malformed one, and its oracle is node's parser
 rather than Express: serving more requests out of the same bytes than node is the desync smuggling
 is made of. `fuzz:headers` puts every value that breaks a header block through the methods that
 compute one, `res.cookie` and `res.location` and the rest, since `res.set` is the only door that is
 already guarded. `fuzz:session` asks the same sequence twice, down one keep-alive connection and
 down one connection each, so an answer that changed for having followed another request is a finding
-of its own rather than a difference from Express. Run the one that sits under what you changed.
+of its own rather than a difference from Express. `fuzz:stream` calls `write`, `cork`,
+`flushHeaders`, `pipe` and `end` in any order and at any distance in time, and compares the events
+too. Run the one that sits under what you changed.
 
 A third of the handlers `npm run fuzz` draws are written as source rather than picked from a list,
 which is what reaches the declarative compiler and the usage analysis: both read a handler by

@@ -1,6 +1,6 @@
 # tools
 
-Eight programs that are not the library and not its tests. Five of them look for compatibility bugs
+Nine programs that are not the library and not its tests. Six of them look for compatibility bugs
 from the outside, one runs every check a commit needs, one guards a commit, and one publishes.
 
 Each file's own header carries the detail, including what it got wrong before it was fixed. This is
@@ -12,6 +12,7 @@ the map.
 | [`wire-fuzz.js`](wire-fuzz.js)                               | raw bytes, compared against node's parser                 | `npm run fuzz:wire`     |
 | [`header-fuzz.js`](header-fuzz.js)                           | hostile values through the response API                   | `npm run fuzz:headers`  |
 | [`session-fuzz.js`](session-fuzz.js)                         | several requests down one connection                      | `npm run fuzz:session`  |
+| [`stream-fuzz.js`](stream-fuzz.js)                           | the request and the response used as node streams         | `npm run fuzz:stream`   |
 | [`express-suite.js`](express-suite.js)                       | Express's own test suite, run against this                | `npm run test:express`  |
 | [`vendor-uws.js`](vendor-uws.js)                             | puts µWebSockets.js in the package, `npm pack` runs it    | `npm pack`              |
 | [`packed-install.js`](packed-install.js)                     | installs the packed package in containers with no git     | `npm run test:packed`   |
@@ -298,6 +299,42 @@ request too long; the npm **compression**, which patches `write` and `end` and k
 its own per answer; and **headers sent twice**, `x-dup` and `cookie` and now and then
 `content-type`, which node joins by its own rules, with a comma for most and a semicolon for
 cookie, and keeps the first for `content-type`.
+
+## stream-fuzz.js
+
+The request and the response used as node streams, which the handlers of the other fuzzers do in one
+or two known ways only.
+
+```bash
+npm run fuzz:stream                          # a thousand programs on a seed nobody chose
+npm run fuzz:stream -- --rounds 5000         # longer
+npm run fuzz:stream -- --seed 12345 --rounds 1   # replay
+npm run fuzz:stream -- --keep-going          # do not stop at the first finding
+npm run fuzz:stream -- --shim                # served by http.createServer(app)
+```
+
+Each round draws one request and one handler. The handler is a list of calls: `write` with a string, a
+Buffer, an encoding or a callback, `cork`, `flushHeaders`, `writeHead`, and one of the ways to finish,
+`end` with or without data, called twice, `pipe` or `pipeline`. Between a call and the next there is
+nothing, a tick, a `setImmediate` or a timer, since most of the bugs here are about time. The request
+body is read in nine ways, comes with a length or chunked, and in one packet or two. Some rounds have a
+`Content-Length`, some a `compression()`, and in some the client waits before it reads.
+
+What is compared: the status, the headers, the body, whether **a second request down the same
+connection is answered**, and **the events**: `finish`, `close`, `error`, the callbacks, and
+`headersSent` and `writableEnded` after each call. A program that disagrees runs again alone, so a
+difference that only the load makes is printed but is not a finding, and then it is made smaller.
+
+What it does not compare:
+
+- **The order of the events.** Here `finish` and `close` are emitted inside `end()`, in node after it.
+- **Callbacks and `writableEnded` under `compression()`.** The npm package calls no callback, ours
+  does, and ours can have the whole answer done inside `end()`.
+- **An `uncork()` without its `cork()`**, which is never drawn: node's own response never ends after it.
+- **The callback of a second `end()` called later.** Node gives it an error, here it gets none.
+
+Checked with the source of 5.35.1: 370 programs of 1500 disagreed. Eight bugs were found writing it, and
+the first was a `cork()` followed by `end()`, which sent an empty 200.
 
 Checked by putting a known bug back: with `res.locals` made one object for the whole process,
 `--rounds 20` reports STATE in three of them. It found `res.sendStatus(204)` answering with a
