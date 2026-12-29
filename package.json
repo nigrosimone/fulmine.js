@@ -125,7 +125,7 @@
         "cookie-signature": "^1.2.2",
         "encodeurl": "^2.0.0",
         "fast-decode-uri-component": "^1.0.1",
-        "fast-zlib": "^2.0.1",
+        "fast-zlib": "^2.0.2",
         "fresh": "^2.0.0",
         "iconv-lite": "^0.7.3",
         "mime-types": "^3.0.2",
