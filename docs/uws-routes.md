@@ -113,7 +113,7 @@ app.uws.post("/users/:id", (res, req) => {
 ```
 
 - **`query(req)`** is the query string as `req.query` has it. It reads `req`, so call it before the handler returns.
-- **`readText(res, callback, options)`**, **`readJson`**, **`readForm`** and **`readBuffer`** give the whole body, sent with a content-length or chunked, parsed as the name says. `options.limit` takes bytes or a string as `"1mb"`, the default is 100kb. Over the limit the client gets a 413, the connection closes without reading the rest, and the callback is not called. Invalid JSON gets a 400 and the callback is not called. An empty body is `undefined` for `readJson`. A byte order mark is dropped, as Express does.
+- **`readText(res, callback, options)`**, **`readJson`**, **`readForm`** and **`readBuffer`** give the whole body, sent with a content-length or chunked, parsed as the name says. `options.limit` takes bytes or a string as `"1mb"`, the default is 100kb. Over the limit the client gets a 413, the connection closes without reading the rest, and the callback is not called. Invalid JSON gets a 400 and the callback is not called. An empty body is `undefined` for `readJson`. A byte order mark is dropped, as Express does. The body is read as it arrives: a compressed one is not decompressed, and the text is always read as UTF-8, whatever `Content-Encoding` and `charset` say.
 - **`readBuffer`** lends the bytes, as `req` lends what it holds: a body that came in one piece is µWS's memory, good until the callback returns. Copy it with `Buffer.from(body)` to keep it.
 - **`send(res, status, headers, body)`** is the response in one call. The body is a string, bytes, a `Readable` (a file with `fs.createReadStream()`), or anything else as JSON, and it gets the content-type it implies unless `headers` has a `content-type`. Header names are lowercase, and `headers` can be `null`. A `204` or a `304` goes out without the body. It does `cork()` for you, and a stream goes out with µWS's backpressure: it stops when the client stops reading.
 - **`guard(res)`** registers the `onAborted` µWS wants before an answer written later. After an abort `send()` does nothing. The read functions and `send()` with a stream call it themselves, so a route needs it by hand only when it waits for something else, and it has to run before the handler returns:
@@ -200,6 +200,8 @@ app.uwsLite.post("/upload", { body: "stream" }, async (req, res) => {
 ```
 
 `res.write()` and `stream.pipe(res)` answer chunked with backpressure, and compressed if the route has `compress` and the type is compressible. `body: "stream"` makes `req.body` a `Readable`, with backpressure and no `limit`, you count what you read.
+
+**Request bodies are plain UTF-8.** A lite route does not decompress a body with a `Content-Encoding` and does not read another `charset`, so a gzip JSON is a 400. If your clients send them, use `app.post()` with `express.json()`.
 
 **Where it stops.** A feature is in lite if the route declares it and a route that does not declare it pays nothing. The rest is `app.get()`: `app.use()`, `app.param()`, `req.ip`, `req.socket`, `res.locals`, cookies, `res.sendFile()`, `res.render()`, `res.format()`, `trust proxy`. The handler is the same, so a route that needs more changes `app.uwsLite.get` to `app.get` and nothing else.
 
