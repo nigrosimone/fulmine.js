@@ -1150,6 +1150,16 @@ function headerError(message, code, Base = TypeError) {
 }
 
 /**
+ * The text without a leading byte order mark, as iconv hands it to body-parser.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function stripBom(text) {
+    return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+/**
  * node's ERR_HTTP_HEADERS_SENT: "set" from setHeader, "remove" from removeHeader, "write" from writeHead.
  *
  * @param {string} verb
@@ -1484,6 +1494,7 @@ module.exports = {
     httpError,
     httpErrorName,
     headersSentError,
+    stripBom,
     checkedStatus,
     applyWriteHead,
     settingsEpoch,

@@ -32,6 +32,7 @@ const { kGetSafe } = require("./usage.js");
 const {
     fastQueryParse,
     NullObject,
+    stripBom,
     bindContext,
     httpError,
     httpErrorName,
@@ -71,16 +72,6 @@ const EMPTY_BUFFER = Buffer.alloc(0);
  *   encoding: string|undefined
  * ) => void} BodyHandler
  */
-
-/**
- * The text without a leading byte order mark, as iconv hands it to body-parser.
- *
- * @param {string} text
- * @returns {string}
- */
-function stripBom(text) {
-    return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-}
 
 /** @type {typeof import("iconv-lite")|undefined} */
 let iconv;
@@ -155,9 +146,9 @@ function charsetError(charset) {
 function decodeBody(buf, encoding) {
     switch (encoding) {
         case "utf-8":
-            return buf.toString();
+            return stripBom(buf.toString());
         case "utf-16le":
-            return buf.toString("utf-16le");
+            return stripBom(buf.toString("utf-16le"));
         case "latin1":
         case "iso-8859-1":
             return buf.toString("latin1");
@@ -540,6 +531,9 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
         const claimsType = memoizeByString(
             (contentType) => !!typeis().is(contentType, /** @type {string[]} */ (options.type))
         );
+
+        // the route says it reads a body, app.uwsLite() sets it
+        const everyMethod = /** @type {any} */ (options)._everyMethod === true;
 
         /** @type {string[]|null|undefined} the "body methods" setting, read on the first request */
         let additionalMethods;
@@ -948,6 +942,7 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                     req.method !== "PUT" &&
                     req.method !== "PATCH" &&
                     req.method !== "QUERY" &&
+                    !everyMethod &&
                     (!additionalMethods || !additionalMethods.includes(req.method))
                 ) {
                     return next();
@@ -1000,8 +995,7 @@ const json = createBodyParser(
             req.body = {};
             return next();
         }
-        // a byte order mark is stripped as iconv strips it for body-parser
-        const text = stripBom(decodeBody(buf, /** @type {string} */ (encoding)));
+        const text = decodeBody(buf, /** @type {string} */ (encoding));
 
         // strict: only an object or an array is a body
         if (options.strict !== false) {
@@ -1088,6 +1082,38 @@ function parameterCount(body, limit) {
     return count;
 }
 
+/**
+ * A utf-8 form as urlencoded() reads it without options.
+ *
+ * @param {string} body
+ * @param {number} parameterLimit
+ * @returns {Record<string, any>|undefined} undefined past the limit
+ */
+function parseForm(body, parameterLimit) {
+    // the vendored parser, the limit enforced inside its scan
+    const parsed = parseQuery(body, undefined, parameterLimit, true);
+    if (parseQuery.overflow === true) {
+        return undefined;
+    }
+    if (!parseQuery.qsOnly) {
+        return parsed;
+    }
+    const count = parameterCount(body, parameterLimit);
+    return count === undefined
+        ? undefined
+        : Object.assign(Object.create(null), qs().parse(body, simpleQsOptions(count, parameterLimit)));
+}
+
+/**
+ * body-parser's extended: false, which is still qs with depth 0.
+ *
+ * @param {number} count
+ * @param {number} [parameterLimit]
+ */
+function simpleQsOptions(count, parameterLimit) {
+    return { allowPrototypes: true, arrayLimit: count + 1, depth: 0, strictDepth: true, parameterLimit };
+}
+
 const urlencoded = createBodyParser(
     "application/x-www-form-urlencoded",
     function (req, res, next, options, buf, encoding) {
@@ -1099,17 +1125,13 @@ const urlencoded = createBodyParser(
             const extended = typeof options.extended !== "undefined" ? options.extended : false;
             // qs alone knows a charset other than utf-8 and the sentinel options
             const needsQs = encoding !== "utf-8" || options.charsetSentinel || options.interpretNumericEntities;
-            let parsedHere = !extended && !needsQs;
-            if (parsedHere) {
-                // the vendored parser, the limit enforced inside its scan
-                const parsed = parseQuery(body, undefined, options.parameterLimit, true);
-                if (parseQuery.overflow === true) {
+            if (!extended && !needsQs) {
+                const parsed = parseForm(body, /** @type {number} */ (options.parameterLimit));
+                if (parsed === undefined) {
                     return next(Object.assign(bodyError("too many parameters", 413, "parameters.too.many"), { body }));
                 }
                 req.body = parsed;
-                parsedHere = !parseQuery.qsOnly;
-            }
-            if (!parsedHere) {
+            } else {
                 const count = parameterCount(body, /** @type {number} */ (options.parameterLimit));
                 if (count === undefined) {
                     return next(Object.assign(bodyError("too many parameters", 413, "parameters.too.many"), { body }));
@@ -1129,18 +1151,13 @@ const urlencoded = createBodyParser(
                         ? Object.assign(Object.create(null), qs().parse(body, qsOptions))
                         : fastQueryParse(body, qsOptions);
                 } else {
-                    // body-parser's extended: false is still qs, depth 0
                     req.body = Object.assign(
                         Object.create(null),
                         qs().parse(body, {
-                            allowPrototypes: true,
-                            arrayLimit: count + 1,
-                            depth: 0,
-                            strictDepth: true,
+                            ...simpleQsOptions(count, options.parameterLimit),
                             charsetSentinel: options.charsetSentinel,
                             interpretNumericEntities: options.interpretNumericEntities,
-                            charset: /** @type {"utf-8"|"iso-8859-1"} */ (encoding),
-                            parameterLimit: options.parameterLimit
+                            charset: /** @type {"utf-8"|"iso-8859-1"} */ (encoding)
                         })
                     );
                 }
@@ -1200,5 +1217,6 @@ module.exports = {
     multipart,
     raw,
     text,
-    urlencoded
+    urlencoded,
+    _parseForm: parseForm
 };
