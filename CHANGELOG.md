@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.35.2](https://github.com/nigrosimone/fulmine.js/compare/v5.35.1...v5.35.2) (2026-12-29)
+
+### Bug Fixes
+
+* **body-parser:** a compressed body that inflates to nothing is not over a negative limit ([7b288e2](https://github.com/nigrosimone/fulmine.js/commit/7b288e2f23dccb9871faaeebf00ddb9b00464c3f))
+* **body-parser:** text() and urlencoded() drop a byte order mark, as Express does ([d5aaf85](https://github.com/nigrosimone/fulmine.js/commit/d5aaf85254223cfca31157b0d9f5a785ac4060f2))
+* **compression:** the head is settled by write() and end(), a next() after res.send() made a 404 of the answer ([5d9e313](https://github.com/nigrosimone/fulmine.js/commit/5d9e31329184c787e727364a11384cd86aea71a3))
+* **response:** end() after cork(), after the declared length or called twice answers as node, bytes were lost ([f9c619a](https://github.com/nigrosimone/fulmine.js/commit/f9c619aeb1c303febc2fb4f96ba4353d76ed2ff1))
+* **uws-lite:** end(5) ended the process, req.url was /r?undefined, HEAD on all() had a body, and more as Express ([46ca5f4](https://github.com/nigrosimone/fulmine.js/commit/46ca5f4333098ed39ff5918afc03a84dfd6a8469))
+* **uws-utils:** send() with a 204 or a 304 writes no body, it was read as the next answer of the connection ([a3f5048](https://github.com/nigrosimone/fulmine.js/commit/a3f5048064bdc3f1d0a6c0716a4418a8bf071b22))
+
 ## [5.35.1](https://github.com/nigrosimone/fulmine.js/compare/v5.35.0...v5.35.1) (2026-12-29)
 
 ### Bug Fixes
