@@ -140,6 +140,12 @@ class ResponseStream {
     /** Whether uWS was handed a chunk, which is what makes it write Transfer-Encoding. */
     wrote = false;
 
+    /** Whether cork() was called: what it holds is written by end(). */
+    corked = false;
+
+    /** Whether write() reached the declared length, so uWS is done and end() has still to come. */
+    lengthReached = false;
+
     /**
      * Whether the application set Transfer-Encoding: chunked itself. The body then goes out
      * through uWS's write(), which frames it and writes the header, and no Content-Length is
@@ -521,11 +527,26 @@ module.exports = class Response extends LazyWritable {
     write(chunk, encoding, callback) {
         if (!this.headersSent) {
             const status = this.statusCode | 0;
-            if (status < 100 || status > 999) {
+            // corked, the chunk gets to _write later, but the head is settled now as in node
+            const held =
+                this.#stream !== null &&
+                this.#stream.corked &&
+                (typeof chunk === "string" || chunk instanceof Uint8Array);
+            if (status < 100 || status > 999 || held) {
                 this.writeHead(this.statusCode);
             }
         }
         return super.write(chunk, encoding, callback);
+    }
+
+    /**
+     * Writable's, and a flag for end(): most responses have no stream state to ask.
+     *
+     * @override
+     */
+    cork() {
+        (this.#stream ??= new ResponseStream()).corked = true;
+        super.cork();
     }
 
     /**
@@ -546,6 +567,11 @@ module.exports = class Response extends LazyWritable {
             return;
         }
         if (this.finished) {
+            // past the declared length nothing is sent: node would, and the next answer starts with it
+            if (this.#awaitsEnd) {
+                callback(null);
+                return;
+            }
             const err = new Error("Response already finished");
             this.destroy(err);
             return;
@@ -615,10 +641,8 @@ module.exports = class Response extends LazyWritable {
             const lastOffset = this._res.getWriteOffset();
             const [ok, done] = this._res.tryEnd(chunk, this.totalSize);
             if (done) {
-                super.end();
-                this.finished = true;
+                this.#reachLength();
                 this.writingChunk = false;
-                this.#socket?.emit("close");
                 callback(null);
             } else if (!ok) {
                 this._res.ab = chunk;
@@ -631,8 +655,7 @@ module.exports = class Response extends LazyWritable {
                         this.totalSize
                     );
                     if (done) {
-                        this.finished = true;
-                        this.#socket?.emit("close");
+                        this.#reachLength();
                     }
                     if (ok) {
                         this.writingChunk = false;
@@ -647,6 +670,23 @@ module.exports = class Response extends LazyWritable {
                 callback(null);
             }
         }
+    }
+
+    /**
+     * The declared length is out and uWS is done with the response. The stream itself ends with the
+     * application's end(), as in node: 'finish' came before it, or never with a slow client. Off the
+     * pending list already, or an application that never calls end() keeps the response there.
+     */
+    #reachLength() {
+        (this.#stream ??= new ResponseStream()).lengthReached = true;
+        this.finished = true;
+        this.#socket?.emit("close");
+        this._unlinkPending();
+    }
+
+    /** Whether the bytes are all out and end() was not called yet. */
+    get #awaitsEnd() {
+        return this.#stream !== null && this.#stream.lengthReached;
     }
 
     /**
@@ -909,23 +949,49 @@ module.exports = class Response extends LazyWritable {
         }
         // node refuses a chunk that is not a string, a Buffer or a Uint8Array, and writes it only
         // `if (chunk)`, so end(0) sends nothing. typeof first, a string body is nearly every body
-        if (typeof data !== "string" && data !== undefined && !(data instanceof Uint8Array)) {
-            if (data) {
-                throw invalidChunkError(data);
+        if (typeof data !== "string" && data !== undefined) {
+            if (!(data instanceof Uint8Array)) {
+                if (data) {
+                    throw invalidChunkError(data);
+                }
+                data = undefined;
+            } else if (data.byteLength === 0) {
+                // no body, as "": a chunk of no bytes makes uWS write no framing
+                data = undefined;
             }
-            data = undefined;
         }
         // uWS takes a string as utf-8 only: res.end(data, "binary") is how old code sends an image
         if (typeof data === "string" && encoding !== undefined && encoding !== "utf8" && encoding !== "utf-8") {
             data = Buffer.from(data, /** @type {BufferEncoding} */ (encoding));
         }
 
+        // node's end() uncorks. The application's uncork() comes a tick later, too late for what was held
+        if (this.#stream !== null && this.#stream.corked) {
+            this.#stream.corked = false;
+            while (this.writableCorked > 0) {
+                this.uncork();
+            }
+        }
+
         if (this.writingChunk) {
-            const deferredEnd = () => Response.prototype.end.call(this, data, cb);
-            (this.#stream ??= new ResponseStream()).deferredEnd = deferredEnd;
+            const stream = (this.#stream ??= new ResponseStream());
+            if (stream.deferredEnd === null) {
+                const deferredEnd = () => Response.prototype.end.call(this, data, cb);
+                stream.deferredEnd = deferredEnd;
+            } else if (cb) {
+                // a second end() adds its callback and nothing else, it took the place of the first
+                // and the last piece was lost
+                this.once("finish", cb);
+            }
             return this;
         }
         if (this.finished) {
+            if (this.#awaitsEnd) {
+                /** @type {ResponseStream} */ (this.#stream).lengthReached = false;
+                super.end(cb);
+            } else if (cb && !this.aborted) {
+                queueMicrotask(cb);
+            }
             return this;
         }
         // after a write() with a Content-Length the last piece is a write() too: uWS's end() counts only
@@ -933,10 +999,6 @@ module.exports = class Response extends LazyWritable {
         // that replaced it, as compression, drops what comes after its end()
         if (data && this.#headOut && !this.chunkedTransfer && this._hasBody) {
             Response.prototype.write.call(this, data);
-            if (this.finished) {
-                cb && queueMicrotask(cb);
-                return this;
-            }
             Response.prototype.end.call(this, undefined, cb);
             return this;
         }
@@ -2252,7 +2314,7 @@ module.exports = class Response extends LazyWritable {
      */
     // @ts-expect-error TS2611, the accessor replacing the base property is deliberate
     get writableFinished() {
-        return this.finished && !this.aborted;
+        return this.finished && !this.aborted && !this.#awaitsEnd;
     }
 
     /**
@@ -2261,7 +2323,10 @@ module.exports = class Response extends LazyWritable {
      */
     // @ts-expect-error TS2611, the accessor replacing the base property is deliberate
     get writableEnded() {
-        return (this.finished && !this.aborted) || (this.#stream !== null && this.#stream.deferredEnd !== null);
+        return (
+            (this.finished && !this.aborted && !this.#awaitsEnd) ||
+            (this.#stream !== null && this.#stream.deferredEnd !== null)
+        );
     }
 
     /**

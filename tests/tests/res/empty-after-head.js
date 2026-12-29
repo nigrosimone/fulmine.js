@@ -20,6 +20,10 @@ app.get("/flush-empty-string", (req, res) => {
     res.flushHeaders();
     res.end("");
 });
+app.get("/flush-empty-buffer", (req, res) => {
+    res.flushHeaders();
+    res.end(Buffer.alloc(0));
+});
 app.get("/flush-pipe", (req, res) => {
     res.flushHeaders();
     Readable.from([]).pipe(res);
@@ -40,6 +44,10 @@ app.get("/empty-writes", (req, res) => {
         res.end();
     }, 5);
 });
+app.get("/empty-write-empty-buffer", (req, res) => {
+    res.write("");
+    setTimeout(() => res.end(Buffer.alloc(0)), 5);
+});
 // these had a chunk, and keep their framing
 app.get("/flush-write", (req, res) => {
     res.flushHeaders();
@@ -55,10 +63,12 @@ const PATHS = [
     "/flush",
     "/flush-later",
     "/flush-empty-string",
+    "/flush-empty-buffer",
     "/flush-pipe",
     "/flush-chunked",
     "/empty-write",
     "/empty-writes",
+    "/empty-write-empty-buffer",
     "/flush-write",
     "/empty-then-data"
 ];
