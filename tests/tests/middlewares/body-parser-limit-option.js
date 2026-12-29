@@ -5,7 +5,7 @@
 const express = require("express");
 const { fetchTest, sequential } = require("../../helpers.js");
 
-for (const limit of ["abc", "", {}, -1, "10 elephants"]) {
+for (const limit of ["abc", "", {}, -1, "10 elephants", NaN]) {
     for (const parser of ["json", "urlencoded", "raw", "text"]) {
         try {
             express[parser]({ limit });

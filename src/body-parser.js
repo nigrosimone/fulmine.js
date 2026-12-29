@@ -501,12 +501,11 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
         if (checkOptions) {
             checkOptions(options);
         }
-        // bytes.parse only on a string: bytes(1024) formats it to "1KB" and no comparison held
         if (options.limit === undefined || options.limit === null) {
             options.limit = 100 * 1024;
-        } else if (typeof options.limit !== "number") {
-            // a size it cannot read is refused here, as body-parser 2.3 does: passed along as
-            // null it disabled the limit (CVE-2026-12590)
+        } else {
+            // a size it cannot read is refused here, as body-parser 2.3 does, NaN too: passed along
+            // it disabled the limit (CVE-2026-12590)
             const parsed = bytes.parse(options.limit);
             if (parsed === null) {
                 throw new TypeError(`option limit "${String(options.limit)}" is invalid`);
