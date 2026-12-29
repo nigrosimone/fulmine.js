@@ -25,31 +25,13 @@ limitations under the License.
 "use strict";
 
 const http = require("http");
-const net = require("net");
 const path = require("path");
 const { Readable, pipeline } = require("stream");
 
+const { GAPS, pass, ask, difference, settled, runPrograms } = require("./fuzz-kit.js");
 const realExpress = require("express");
 const npmCompression = require("compression");
 const fulmine = require(path.join(__dirname, "..", "src", "index.js"));
-
-// how long an answer may take before it counts as one that never ends
-const HANG = 3000;
-// findings shrunk and printed with --keep-going
-const SHOWN = 12;
-// programs in flight together: most of a program is waiting
-const TOGETHER = 12;
-
-/** @param {number} seed @returns {() => number} the same sequence for the same seed */
-function mulberry32(seed) {
-    let a = seed >>> 0;
-    return function () {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
 
 const CHUNKS = {
     empty: "",
@@ -62,7 +44,6 @@ const CHUNKS = {
 };
 
 const READS = ["none", "resume", "data", "iterate", "late", "pause", "readable", "echo", "pipeline"];
-const GAPS = ["sync", "sync", "tick", "immediate", "timer"];
 
 /** One request and what the handler does with it, all of it plain data so it can be shrunk. */
 function drawPlan(rng) {
@@ -126,16 +107,6 @@ function bytesOf(plan) {
     }
     if (plan.last !== "end" && plan.last !== "none") bytes += Buffer.byteLength(CHUNKS[plan.lastChunk]);
     return bytes;
-}
-
-/** @param {string} gap @returns {Promise<void>|null} null to go on in the same turn */
-function pass(gap) {
-    if (gap === "sync") return null;
-    return new Promise((resolve) => {
-        if (gap === "tick") process.nextTick(resolve);
-        else if (gap === "immediate") setImmediate(resolve);
-        else setTimeout(resolve, 1);
-    });
 }
 
 /** Reads the request body the way the plan says, and answers with its size, or -1 when nobody read it. */
@@ -286,190 +257,6 @@ async function listen(factory, compression, plans, throughNode) {
     return { port: app.address().port, logs };
 }
 
-// what differs by design, tests/helpers.js has the reasons. date and the connection's own are node's
-const IGNORED = new Set(["x-powered-by", "content-length", "transfer-encoding", "date", "keep-alive", "connection"]);
-
-/**
- * One answer off the bytes read so far, or how many bytes it takes to go on: a body of megabytes
- * read again at every packet held the loop for seconds, and answers looked like hangs.
- *
- * @param {Buffer} bytes
- * @param {string} method
- * @returns {any}
- */
-function parseAnswer(bytes, method) {
-    const headEnd = bytes.indexOf("\r\n\r\n");
-    if (headEnd === -1) return { needs: bytes.length + 1 };
-    const [statusLine, ...lines] = bytes.toString("latin1", 0, headEnd).split("\r\n");
-    const status = Number(/^HTTP\/1\.1 (\d{3})/.exec(statusLine)?.[1]);
-    if (!status) return { garbage: statusLine.slice(0, 40) };
-
-    /** @type {Record<string, string>} */
-    const headers = {};
-    for (const line of lines) {
-        const colon = line.indexOf(":");
-        const name = line.slice(0, colon).toLowerCase();
-        headers[name] = (name in headers ? headers[name] + ", " : "") + line.slice(colon + 1).trim();
-    }
-    const shown = Object.keys(headers)
-        .filter((name) => !IGNORED.has(name))
-        .sort()
-        .map((name) => `${name}: ${headers[name]}`)
-        .join(" | ");
-    let at = headEnd + 4;
-    const answer = (body, endless) => ({
-        status,
-        shown,
-        body,
-        endless,
-        rest: bytes.subarray(at),
-        encoding: headers["content-encoding"]
-    });
-
-    if (method === "HEAD" || status === 204 || status === 304) return answer(Buffer.alloc(0), false);
-    if (/chunked/i.test(headers["transfer-encoding"] ?? "")) {
-        const pieces = [];
-        for (;;) {
-            const lineEnd = bytes.indexOf("\r\n", at);
-            if (lineEnd === -1) return { needs: bytes.length + 1 };
-            const size = parseInt(bytes.toString("latin1", at, lineEnd), 16);
-            if (Number.isNaN(size)) return { garbage: "chunk size " + bytes.toString("latin1", at, lineEnd) };
-            if (bytes.length < lineEnd + 2 + size + 2) return { needs: lineEnd + 2 + size + 2 };
-            pieces.push(bytes.subarray(lineEnd + 2, lineEnd + 2 + size));
-            at = lineEnd + 2 + size + 2;
-            if (size === 0) return answer(Buffer.concat(pieces), false);
-        }
-    }
-    if ("content-length" in headers) {
-        const size = Number(headers["content-length"]);
-        if (bytes.length < at + size) return { needs: at + size };
-        at += size;
-        return answer(bytes.subarray(at - size, at), false);
-    }
-    // no framing: the body goes on until the connection is closed
-    return answer(Buffer.alloc(0), true);
-}
-
-/** The body as the application wrote it, whatever the compressor of that arm made of it. */
-function decoded(answer) {
-    if (!answer.encoding) return answer.body;
-    try {
-        return require("zlib").gunzipSync(answer.body);
-    } catch (err) {
-        return Buffer.from("does not inflate: " + err.code);
-    }
-}
-
-/**
- * Sends the plan's request, and after its answer another one down the same connection.
- *
- * @param {number} port
- * @param {string} id
- * @param {any} plan
- * @returns {Promise<{answer: any, then: string}>}
- */
-function ask(port, id, plan) {
-    return new Promise((resolve) => {
-        const socket = net.connect(port, "127.0.0.1");
-        /** @type {Buffer[]} */
-        let received = [];
-        let size = 0;
-        let needs = 0;
-        let answer = null;
-        let asked = false;
-        let sent = false;
-        let over = false;
-
-        const finish = (then) => {
-            if (over) return;
-            over = true;
-            clearTimeout(timer);
-            // a reset, or some thousand programs leave the machine with no port to connect from
-            socket.resetAndDestroy();
-            resolve({ answer, then });
-        };
-        const timer = setTimeout(() => finish(answer ? "the next request is not answered" : "no answer"), HANG);
-
-        // only once the whole body is written: before that the bytes would be part of it
-        const askAgain = () => {
-            if (answer === null || !sent || asked || over) return;
-            asked = true;
-            socket.write("GET /after HTTP/1.1\r\nHost: x\r\n\r\n");
-        };
-        const read = () => {
-            const bytes = received.length === 1 ? received[0] : Buffer.concat(received);
-            received = [bytes];
-            const parsed = parseAnswer(bytes, answer ? "GET" : plan.method);
-            needs = parsed.needs ?? 0;
-            if (needs) return;
-            if (parsed.garbage) return finish("bytes that are no answer: " + parsed.garbage);
-            if (answer !== null) {
-                return finish(
-                    parsed.status === 200 && parsed.body.toString() === "after" ? "ok" : `a ${parsed.status}`
-                );
-            }
-            answer = parsed;
-            received = [parsed.rest];
-            size = parsed.rest.length;
-            if (parsed.endless) return;
-            // what is left over is there before the next request, or comes right after
-            if (parsed.rest.length) read();
-            askAgain();
-        };
-        socket.on("data", (data) => {
-            received.push(data);
-            size += data.length;
-            if (size >= needs) read();
-        });
-        socket.on("error", () => finish(answer ? "reset after the answer" : "reset"));
-        socket.on("close", () => finish(answer ? "closed after the answer" : "closed"));
-
-        let head = `${plan.method} /${plan.compression ? "compressed" : "plain"}/${id} HTTP/1.1\r\nHost: x\r\n`;
-        if (plan.compression) head += "Accept-Encoding: gzip\r\n";
-        let body = "";
-        if (plan.body) {
-            const data = "b".repeat(plan.body.size);
-            if (plan.body.chunked) {
-                head += "Transfer-Encoding: chunked\r\n";
-                body = (data ? `${data.length.toString(16)}\r\n${data}\r\n` : "") + "0\r\n\r\n";
-            } else {
-                head += `Content-Length: ${data.length}\r\n`;
-                body = data;
-            }
-        }
-        head += "\r\n";
-
-        const written = () => {
-            sent = true;
-            askAgain();
-        };
-        if (plan.body?.cut && body) {
-            const half = body.length >> 1;
-            socket.write(head + body.slice(0, half));
-            setTimeout(() => !over && socket.write(body.slice(half), written), 4);
-        } else {
-            socket.write(head + body, written);
-        }
-        if (plan.slow) {
-            socket.pause();
-            setTimeout(() => socket.resume(), 60);
-        }
-    });
-}
-
-/** Waits until neither log grows any more: the events come after the bytes. */
-async function settled(first, second, listeners) {
-    let before = -1;
-    for (let i = 0; i < 30; i++) {
-        const now = (first?.length ?? 0) + (second?.length ?? 0);
-        const closed = (log) => log === undefined || log.includes("close");
-        // with no listener nothing says it is over, and only the callbacks are waited for
-        if (now === before && ((closed(first) && closed(second)) || (!listeners && i > 3))) return;
-        before = now;
-        await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-}
-
 let nextId = 0;
 
 /**
@@ -480,44 +267,30 @@ let nextId = 0;
 async function compare(plan, plans, arms) {
     const id = String(nextId++);
     plans.set(id, plan);
-    const [expected, got] = await Promise.all(arms.map((arm) => ask(arm.port, id, plan)));
-    const [expectedLog, gotLog] = arms.map((arm) => arm.logs.get(id));
-    await settled(expectedLog, gotLog, plan.listeners);
+    const request = {
+        method: plan.method,
+        url: `/${plan.compression ? "compressed" : "plain"}/${id}`,
+        headers: plan.compression ? "Accept-Encoding: gzip\r\n" : "",
+        body: plan.body && { ...plan.body, data: "b".repeat(plan.body.size) },
+        slow: plan.slow
+    };
+    const answers = await Promise.all(arms.map((arm) => ask(arm.port, request)));
+    const logs = arms.map((arm) => arm.logs.get(id));
+    await settled(logs, plan.listeners);
     for (const arm of arms) arm.logs.delete(id);
     plans.delete(id);
 
-    const differs = (what, express, ours) =>
-        express === ours ? null : { what, express: String(express), fulmine: String(ours) };
     // node's order of finish, close and the callbacks is not ours, see tools/README.md
     const events = (log) => (log ?? ["the handler did not run"]).slice().sort().join("; ");
-    const body = (answer) => {
-        if (!answer) return "none";
-        const bytes = decoded(answer);
-        return `${bytes.length} bytes, ${JSON.stringify(bytes.toString("latin1", 0, 40))}, ${require("crypto").createHash("sha1").update(bytes).digest("hex").slice(0, 8)}`;
-    };
-    return (
-        differs("the connection", expected.then, got.then) ??
-        differs("status", expected.answer?.status, got.answer?.status) ??
-        differs("headers", expected.answer?.shown, got.answer?.shown) ??
-        differs("body", body(expected.answer), body(got.answer)) ??
-        differs("events", events(expectedLog), events(gotLog))
-    );
+    const [expected, got] = answers.map((answer, i) => ({ ...answer, log: events(logs[i]) }));
+    return difference(expected, got);
 }
 
-/** The plan with fewer steps and simpler parts, for as long as the two arms still disagree. */
-async function shrink(plan, plans, arms) {
-    let current = plan;
-    const attempt = async (change) => {
-        const candidate = structuredClone(current);
-        change(candidate);
-        if (JSON.stringify(candidate) === JSON.stringify(current)) return false;
-        if ((await compare(candidate, plans, arms)) === null) return false;
-        current = candidate;
-        return true;
-    };
+/** Fewer steps and simpler parts, for as long as the two arms still disagree. */
+async function shrink(plan, attempt) {
     for (let again = true; again;) {
         again = false;
-        for (let i = current.steps.length - 1; i >= 0; i--) {
+        for (let i = plan.steps.length - 1; i >= 0; i--) {
             if (await attempt((p) => p.steps.splice(i, 1))) again = true;
         }
     }
@@ -526,12 +299,11 @@ async function shrink(plan, plans, arms) {
     await attempt((p) => (p.slow = false));
     await attempt((p) => (p.status = 200));
     await attempt((p) => (p.before = "sync"));
-    if (current.read !== "echo" && current.read !== "pipeline") {
+    if (plan.read !== "echo" && plan.read !== "pipeline") {
         await attempt((p) => Object.assign(p, { method: "GET", body: null, read: "none" }));
         await attempt((p) => (p.last = "end"));
     }
     await attempt((p) => p.steps.forEach((step) => (step.gap = "sync")));
-    return current;
 }
 
 /** The plan as the handler it stands for. */
@@ -587,67 +359,13 @@ function planToSource(plan) {
 }
 
 async function main() {
-    const argv = process.argv.slice(2);
-    const flag = (name, fallback) => {
-        const at = argv.indexOf("--" + name);
-        return at === -1 ? fallback : Number(argv[at + 1]);
-    };
-    const rounds = flag("rounds", 1000);
-    const baseSeed = flag("seed", (Date.now() ^ (process.pid << 16)) >>> 0);
-    const keepGoing = argv.includes("--keep-going");
-
-    console.log(`${rounds} programs from seed ${baseSeed}`);
-
     /** @type {Map<string, any>} */
     const plans = new Map();
     const arms = [
         await listen(realExpress, npmCompression, plans, true),
-        await listen(fulmine, fulmine.compression, plans, argv.includes("--shim"))
+        await listen(fulmine, fulmine.compression, plans, process.argv.includes("--shim"))
     ];
-
-    // an exception nobody caught would end the run with it, and it is a finding by itself
-    let round = 0;
-    process.on("uncaughtException", (err) => {
-        console.log(`\n=== uncaught near round ${round}, seed ${(baseSeed + round) >>> 0}\n${err.stack}`);
-        process.exit(1);
-    });
-
-    /** @type {{seed: number, finding: {what: string, express: string, fulmine: string}}[]} */
-    const failed = [];
-    const worker = async () => {
-        while (round < rounds && (keepGoing || failed.length === 0)) {
-            const seed = (baseSeed + round++) >>> 0;
-            const finding = await compare(drawPlan(mulberry32(seed)), plans, arms);
-            if (finding !== null) failed.push({ seed, finding });
-        }
-    };
-    await Promise.all(Array.from({ length: TOGETHER }, worker));
-
-    // one at a time, with nothing else running: a difference only the load makes is not one
-    let found = 0;
-    for (const { seed, finding: first } of failed) {
-        // a cause found many times is read once
-        if (found === SHOWN) {
-            console.log(`\n${failed.length} programs disagreed, the first ${SHOWN} are above`);
-            break;
-        }
-        const plan = drawPlan(mulberry32(seed));
-        if ((await compare(plan, plans, arms)) === null) {
-            console.log(`\nseed ${seed} disagreed once and not again, on ${first.what}`);
-            console.log(`  express: ${first.express}\n  fulmine: ${first.fulmine}`);
-            continue;
-        }
-        found++;
-        const small = await shrink(plan, plans, arms);
-        const finding = (await compare(small, plans, arms)) ?? first;
-        console.log(`\n=== ${finding.what} differs, seed ${seed} (replay: --seed ${seed} --rounds 1)`);
-        console.log(`  express: ${finding.express}`);
-        console.log(`  fulmine: ${finding.fulmine}\n`);
-        console.log(planToSource(small));
-    }
-
-    console.log(`\n${round} programs, ${found} findings`);
-    process.exit(found ? 1 : 0);
+    await runPrograms({ draw: drawPlan, compare: (plan) => compare(plan, plans, arms), shrink, source: planToSource });
 }
 
 main();

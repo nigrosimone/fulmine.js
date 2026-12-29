@@ -1,6 +1,6 @@
 # tools
 
-Nine programs that are not the library and not its tests. Six of them look for compatibility bugs
+Ten programs that are not the library and not its tests. Seven of them look for compatibility bugs
 from the outside, one runs every check a commit needs, one guards a commit, and one publishes.
 
 Each file's own header carries the detail, including what it got wrong before it was fixed. This is
@@ -13,6 +13,7 @@ the map.
 | [`header-fuzz.js`](header-fuzz.js)                           | hostile values through the response API                   | `npm run fuzz:headers`  |
 | [`session-fuzz.js`](session-fuzz.js)                         | several requests down one connection                      | `npm run fuzz:session`  |
 | [`stream-fuzz.js`](stream-fuzz.js)                           | the request and the response used as node streams         | `npm run fuzz:stream`   |
+| [`lite-fuzz.js`](lite-fuzz.js)                               | `app.uwsLite()` and `uwsUtils`, compared against Express  | `npm run fuzz:lite`     |
 | [`express-suite.js`](express-suite.js)                       | Express's own test suite, run against this                | `npm run test:express`  |
 | [`vendor-uws.js`](vendor-uws.js)                             | puts µWebSockets.js in the package, `npm pack` runs it    | `npm pack`              |
 | [`packed-install.js`](packed-install.js)                     | installs the packed package in containers with no git     | `npm run test:packed`   |
@@ -300,6 +301,11 @@ its own per answer; and **headers sent twice**, `x-dup` and `cookie` and now and
 `content-type`, which node joins by its own rules, with a comma for most and a semicolon for
 cookie, and keeps the first for `content-type`.
 
+Checked by putting a known bug back: with `res.locals` made one object for the whole process,
+`--rounds 20` reports STATE in three of them. It found `res.sendStatus(204)` answering with a
+body and a Content-Length of ten on a compiled route, which a client frames as bodiless: those ten
+bytes were read as the start of the next answer on the connection.
+
 ## stream-fuzz.js
 
 The request and the response used as node streams, which the handlers of the other fuzzers do in one
@@ -333,13 +339,43 @@ What it does not compare:
 - **An `uncork()` without its `cork()`**, which is never drawn: node's own response never ends after it.
 - **The callback of a second `end()` called later.** Node gives it an error, here it gets none.
 
+It needs a node whose own `end()` sends what `cork()` holds: 22 and the first 24 lose it, and there the
+Express arm is the wrong one.
+
 Checked with the source of 5.35.1: 370 programs of 1500 disagreed. Eight bugs were found writing it, and
 the first was a `cork()` followed by `end()`, which sent an empty 200.
 
-Checked by putting a known bug back: with `res.locals` made one object for the whole process,
-`--rounds 20` reports STATE in three of them. It found `res.sendStatus(204)` answering with a
-body and a Content-Length of ten on a compiled route, which a client frames as bodiless: those ten
-bytes were read as the start of the next answer on the connection.
+## lite-fuzz.js
+
+`app.uwsLite()` and `express.uwsUtils`, which no other fuzzer reaches: Express has neither, so nothing
+was comparing them.
+
+```bash
+npm run fuzz:lite                          # a thousand programs on a seed nobody chose
+npm run fuzz:lite -- --rounds 5000         # longer
+npm run fuzz:lite -- --seed 12345 --rounds 1   # replay
+npm run fuzz:lite -- --keep-going          # do not stop at the first finding
+npm run fuzz:lite -- --trace               # print each seed, for the ones that end the process
+```
+
+The docs say that the handler of a lite route works as it is on an Express route, so each round draws one
+route and one handler and runs it three times: over µWS, on the same route behind
+`http.createServer(app)`, and on real Express with the parser the route declares. What is drawn is the
+part of Express the docs list: the seven bodies, `limit`, `compress`, `headers`, `use`, the methods of
+`req` and `res`, one of the ways to answer, and a request with odd parameters, queries and bodies. One
+round in four is a raw route that reads the body and answers with `uwsUtils`. The status, the headers, the
+body, what the handler read and a second request down the same connection are compared.
+
+What it does not compare:
+
+- **`ETag` and `X-Powered-By`**, which a lite route does not write.
+- **What follows a 413.** Here the connection closes, and that can take the answer with it.
+- **A repeated or an empty request header** on a route that does not keep all of them.
+- **A compressed 204, 205 or 304** that `write()` or `end()` give a body. The compression module describes it.
+
+The first runs found about twenty differences. The worst were `res.end(5)`, which ended the process,
+`req.url` written as `/r?undefined` without a query, and the body of a `204` from `uwsUtils.send()` read
+as the next answer.
 
 ## express-suite.js
 

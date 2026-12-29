@@ -38,6 +38,7 @@ npm run fuzz:wire         # the request bytes written by hand, compared against 
 npm run fuzz:headers      # every value that breaks a header block, through the methods that write one
 npm run fuzz:session      # a sequence down one keep-alive connection, and down one connection each
 npm run fuzz:stream       # req and res used as node streams, in any order and at any time
+npm run fuzz:lite         # app.uwsLite and uwsUtils, the same handler on Express
 
 npm run benchmark:compare -- --duration 20      # against Express, scenario by scenario
 npm run benchmark:ab -- --against main          # this working tree against another revision
@@ -219,9 +220,9 @@ next run will only find it again. When it is not going to be fixed, open an issu
 diverges, the seed that replays it and the reason it was left, so the decision is written down
 somewhere other than a terminal that has scrolled.
 
-**All six run on every push**, each short and on a random seed, so CI explores different ground
+**All seven run on every push**, each short and on a random seed, so CI explores different ground
 every time rather than repeating: twenty rounds against Express, twenty more with `--self`, ten through the
-`node:http` shim, and the wire, header and session fuzzers under them. Red there is usually a real, pre-existing bug that the
+`node:http` shim, and the wire, header, session, stream and lite fuzzers under them. Red there is usually a real, pre-existing bug that the
 push merely exposed: read the shrunk case before assuming the last commit caused it.
 
 `--self` is the fourth, and it is the only one with no oracle in it. Both `npm test -- --self` and
@@ -234,7 +235,7 @@ which is why it is worth running over the whole comparison corpus and not only o
 applications, the corpus already holds the view engines, sessions, uploads and real middleware
 nobody would think to generate.
 
-Four more fuzzers take the surfaces `fuzz.js` cannot reach through `fetch`. `fuzz:wire` writes the
+Five more fuzzers take the surfaces `fuzz.js` cannot reach through `fetch`. `fuzz:wire` writes the
 request bytes by hand, since undici will not send a malformed one, and its oracle is node's parser
 rather than Express: serving more requests out of the same bytes than node is the desync smuggling
 is made of. `fuzz:headers` puts every value that breaks a header block through the methods that
@@ -243,7 +244,7 @@ already guarded. `fuzz:session` asks the same sequence twice, down one keep-aliv
 down one connection each, so an answer that changed for having followed another request is a finding
 of its own rather than a difference from Express. `fuzz:stream` calls `write`, `cork`,
 `flushHeaders`, `pipe` and `end` in any order and at any distance in time, and compares the events
-too. Run the one that sits under what you changed.
+too. `fuzz:lite` runs one handler on `app.uwsLite` and on Express. Run the one that sits under what you changed.
 
 A third of the handlers `npm run fuzz` draws are written as source rather than picked from a list,
 which is what reaches the declarative compiler and the usage analysis: both read a handler by

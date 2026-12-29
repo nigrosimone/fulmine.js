@@ -243,7 +243,7 @@ jobs:
             - name: Fuzz the node http shim against Express
               run: npm run fuzz -- --shim --rounds 10
 
-            # The four surfaces fuzz.js cannot reach through fetch. Each is short: the point is
+            # The five surfaces fuzz.js cannot reach through fetch. Each is short: the point is
             # that a push touching framing, a header writer or connection reuse is not merged
             # without the tool that sits under it having run at all.
             - name: Fuzz the request bytes against node's parser
@@ -260,6 +260,9 @@ jobs:
 
             - name: Fuzz the same streams on the node http shim
               run: npm run fuzz:stream -- --shim --rounds 1000
+
+            - name: Fuzz the lite and the raw routes against Express
+              run: npm run fuzz:lite -- --rounds 2000
 
     # The frameworks that build on Express, each serving the same application twice: once on
     # Express and once on this, with the two outputs compared byte for byte. Same rule as the

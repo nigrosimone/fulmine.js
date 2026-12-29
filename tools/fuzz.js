@@ -101,6 +101,7 @@ const BODIES_FOR = {
         { type: "application/x-www-form-urlencoded", text: "a=1&a=2&a=3" },
         { type: "application/x-www-form-urlencoded", text: "a%5Bb%5D%5Bc%5D=deep" },
         { type: "application/x-www-form-urlencoded", text: "%C3%A9=%C3%A8" },
+        { type: "application/x-www-form-urlencoded", text: "\ufeffa=1" },
         { type: "application/x-www-form-urlencoded", text: "a=%ZZ" },
         { type: "application/json", text: "a=1" }
     ],
@@ -108,6 +109,7 @@ const BODIES_FOR = {
         { type: "text/plain", text: "a body of plain text" },
         { type: "text/plain", text: "" },
         { type: "text/plain; charset=utf-8", text: "caffè" },
+        { type: "text/plain", text: "\ufeffa byte order mark" },
         { type: "text/plain; charset=iso-8859-1", text: "caffe" },
         { type: "text/plain; charset=nonsense", text: "text" },
         { type: "text/html", text: "<p>markup</p>" }
