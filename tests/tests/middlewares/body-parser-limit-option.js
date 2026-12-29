@@ -58,7 +58,8 @@ app.listen(13333, async () => {
             console.log(path, body.length, res.status, await res.text());
         }
     }
-    for (const body of [zlib.gzipSync(small), "not gzip"]) {
+    // the third inflates to nothing, and nothing is not over the limit
+    for (const body of [zlib.gzipSync(small), "not gzip", zlib.gzipSync("")]) {
         const headers = { "content-type": "application/json", "content-encoding": "gzip" };
         const res = await fetchTest("http://localhost:13333/negative-gzip", { method: "POST", headers, body });
         console.log("/negative-gzip", res.status, await res.text());

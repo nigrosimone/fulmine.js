@@ -689,6 +689,10 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
              * @returns {boolean}
              */
             function keepChunk(buf) {
+                // no bytes are never over the limit, not even a negative one: node's streams emit no empty chunk
+                if (buf.length === 0) {
+                    return true;
+                }
                 totalSize += buf.length;
                 if (totalSize > limit) {
                     finished = true;
