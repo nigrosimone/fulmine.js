@@ -916,6 +916,18 @@ module.exports = class Response extends LazyWritable {
         if (this.finished) {
             return this;
         }
+        // after a write() with a Content-Length the last piece is a write() too: uWS's end() counts only
+        // its own bytes, the response stayed open and uWS ended the process. Not this.write(): a middleware
+        // that replaced it, as compression, drops what comes after its end()
+        if (data && this.#headOut && !this.chunkedTransfer && this._hasBody) {
+            Response.prototype.write.call(this, data);
+            if (this.finished) {
+                cb && queueMicrotask(cb);
+                return this;
+            }
+            Response.prototype.end.call(this, undefined, cb);
+            return this;
+        }
         // as node's end() calls _implicitHeader
         if (!this.headersSent) {
             this.writeHead(this.statusCode);
