@@ -1461,3 +1461,33 @@ test("req.headers is one object, what middleware writes on it is there for the h
         await server.close();
     }
 });
+
+test("a statusCode node refuses is a 500, as on a plain route", async () => {
+    const { port, close } = await serve((app) => {
+        for (const [i, status] of [undefined, 0, 99, 1000].entries()) {
+            app.uwsLite.get(`/send/${i}`, (req, res) => {
+                res.statusCode = status;
+                res.send("x");
+            });
+            app.uwsLite.get(`/write/${i}`, (req, res) => {
+                res.statusCode = status;
+                res.write("x");
+                res.end();
+            });
+        }
+    });
+    for (const way of ["send", "write"]) {
+        for (let i = 0; i < 4; i++) {
+            assert.match(await raw(port, `GET /${way}/${i} HTTP/1.1\r\nHost: x\r\n\r\n`), /^HTTP\/1\.1 500 /);
+        }
+    }
+    await close();
+});
+
+test("compress: options zlib does not take are refused when the route is made", () => {
+    const app = express();
+    assert.throws(() => app.uwsLite.get("/", { compress: { level: 99 } }, () => {}), /options\.level/);
+    assert.throws(() => express.uwsUtils.compressor({ level: 99 }), /options\.level/);
+    // gzip and deflate alone read the level
+    express.uwsUtils.compressor({ level: 99, encodings: ["br"] });
+});

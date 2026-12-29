@@ -40,6 +40,7 @@ const zlib = require("zlib");
 const bytes = require("bytes");
 const {
     negotiateEncoding,
+    checkedStatus,
     ENCODING_ANY,
     ENCODING_BR,
     ENCODING_GZIP,
@@ -61,6 +62,9 @@ const ENCODING_MASKS = new Map([
     ["deflate", ENCODING_DEFLATE],
     ["identity", 0]
 ]);
+
+// the options read here, any other goes to zlib
+const OWN_OPTIONS = new Set(["filter", "threshold", "enforceEncoding", "encodings"]);
 
 const ENCODING_DEFAULT = HAS_ZSTD ? ENCODING_ANY : ENCODING_ANY & ~ENCODING_ZSTD;
 
@@ -137,6 +141,10 @@ function installIdentity(req, res, filter) {
      */
     function end(chunk, encoding, callback) {
         if (!varied) {
+            // refused before the Vary is decided, as the compression module that counts it first
+            if (chunk && typeof chunk !== "string" && typeof chunk !== "function") {
+                chunkLength(chunk);
+            }
             varied = true;
             applyIdentityVary(req, res, filter);
         }
@@ -385,6 +393,8 @@ function toBuffer(chunk, encoding) {
  *   enforceEncoding: string,
  *   threshold: number,
  *   allowed: number,
+ *   checkOptions: (method: string) => void,
+ *   checkAllOptions: () => void,
  *   compressWhole: (method: string, body: Buffer) => Buffer,
  *   compressWholeAsync: (method: string, body: Buffer, done: (err: Error|null, out: Buffer) => void) => void,
  *   compressStream: (method: string) => import("stream").Transform & import("zlib").Zlib
@@ -420,6 +430,37 @@ function makeEncoders(options) {
                 throw new TypeError(`"zstd" needs a node whose zlib has zstd, and this one does not`);
             }
             allowed |= mask;
+        }
+    }
+
+    // the methods whose options zlib took, null when none of the options is for zlib
+    /** @type {Set<string>|null} */
+    let checked = null;
+    for (const key in opts) {
+        if (!OWN_OPTIONS.has(key)) {
+            checked = new Set();
+        }
+    }
+
+    /**
+     * Throws what zlib says of options it does not take, once a stream per method. Called before a
+     * header names the encoding and before the response counts as ended.
+     *
+     * @param {string} method
+     */
+    function checkOptions(method) {
+        if (checked !== null && !checked.has(method)) {
+            compressStream(method).destroy();
+            checked.add(method);
+        }
+    }
+
+    /** checkOptions for every encoding a response may get, for who can refuse them when built. */
+    function checkAllOptions() {
+        for (const [name, mask] of ENCODING_MASKS) {
+            if (mask !== 0 && ((allowed & mask) !== 0 || name === enforceEncoding)) {
+                checkOptions(name);
+            }
         }
     }
 
@@ -499,7 +540,28 @@ function makeEncoders(options) {
         return zlib.createDeflate(zlibOptions);
     }
 
-    return { filter, enforceEncoding, threshold, allowed, compressWhole, compressWholeAsync, compressStream };
+    return {
+        filter,
+        enforceEncoding,
+        threshold,
+        allowed,
+        checkOptions,
+        checkAllOptions,
+        compressWhole,
+        compressWholeAsync,
+        compressStream
+    };
+}
+
+/**
+ * Decided once and the head not out: writeHead refused the status. The answer to the error keeps the
+ * choice, as with on-headers, but the default error page removes every header and goes out as it is.
+ *
+ * @param {any} res
+ * @returns {boolean}
+ */
+function lostEncoding(res) {
+    return !res.headersSent && res.getHeader("Content-Encoding") === undefined;
 }
 
 /**
@@ -530,8 +592,16 @@ function makeEncoders(options) {
  *   own narrow
  */
 function compression(options) {
-    const { filter, enforceEncoding, threshold, allowed, compressWhole, compressWholeAsync, compressStream } =
-        makeEncoders(options);
+    const {
+        filter,
+        enforceEncoding,
+        threshold,
+        allowed,
+        checkOptions,
+        compressWhole,
+        compressWholeAsync,
+        compressStream
+    } = makeEncoders(options);
 
     /**
      * The compressor state and its closures are only allocated for a negotiated encoding.
@@ -617,6 +687,12 @@ function compression(options) {
             if (res.statusCode === 206 || res.getHeader("Content-Range") !== undefined) {
                 return noCompress();
             }
+            try {
+                checkOptions(chosen);
+            } catch (err) {
+                noCompress();
+                throw err;
+            }
             res.setHeader("Content-Encoding", chosen);
             // the whole-body path overwrites it: a delete turns the headers object to dictionary
             // mode, and every compressed response paid it in writeHeaders and in GC
@@ -681,6 +757,11 @@ function compression(options) {
             }
             if (!decided) {
                 method = decide();
+            } else if (method && !stream && lostEncoding(res)) {
+                method = noCompress();
+            }
+            if (!res.headersSent) {
+                checkedStatus(res.statusCode);
             }
             if (method && !stream) {
                 startStream(method);
@@ -710,8 +791,18 @@ function compression(options) {
             if (ended) {
                 return this;
             }
+            // node's end() takes 0 and false as no body
+            if (!chunk) {
+                chunk = undefined;
+            }
             if (!decided) {
                 method = decide(chunkLength(chunk, encoding), true);
+            } else if (method && !stream && lostEncoding(res)) {
+                method = noCompress();
+            }
+            // what writeHead refuses throws before this counts as ended, or the error gets no answer
+            if (!res.headersSent) {
+                checkedStatus(res.statusCode);
             }
             // after a writeHead the head cannot take a length any more, so the body streams
             if (method && !stream && res.headersSent) {
@@ -720,7 +811,7 @@ function compression(options) {
             if (stream) {
                 ended = true;
                 endCallback = callback;
-                if (chunk === undefined || chunk === null || chunk === "") {
+                if (chunk === undefined) {
                     stream.end();
                 } else {
                     stream.end(toBuffer(chunk, encoding));

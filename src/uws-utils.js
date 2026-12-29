@@ -511,8 +511,10 @@ function sendStream(res, stream) {
  * }}
  */
 function compressor(options) {
-    const { enforceEncoding, threshold, allowed, compressWhole, compressWholeAsync, compressStream } =
+    const { enforceEncoding, threshold, allowed, checkAllOptions, compressWhole, compressWholeAsync, compressStream } =
         compression._makeEncoders(options);
+    // here and not on a request, where nothing catches it and µWS ends the process
+    checkAllOptions();
 
     return {
         negotiate(req) {
