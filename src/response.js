@@ -574,6 +574,14 @@ module.exports = class Response extends LazyWritable {
             this.writeHeaders(typeof chunk === "string");
         }
 
+        // node throws away what is written where no body goes: a HEAD, 204, 304. Sent, those bytes were
+        // read by the client as the start of the next answer
+        if (!this._hasBody || this.#status === 204 || this.#status === 304 || this.#status < 200) {
+            this.writingChunk = false;
+            callback(null);
+            return;
+        }
+
         if (!Buffer.isBuffer(chunk) && !(chunk instanceof ArrayBuffer)) {
             chunk = Buffer.from(chunk);
         }
@@ -984,7 +992,7 @@ module.exports = class Response extends LazyWritable {
             // length, or the application asked for chunked framing, and uWS's end() would append one.
             // An empty body under that header takes end() below: uWS frames nothing without a write()
             this.#flushQueued(null);
-            if (data) {
+            if (data && this._hasBody) {
                 this._res.write(data);
             }
             this._res.endWithoutBody();
@@ -995,7 +1003,10 @@ module.exports = class Response extends LazyWritable {
                     // No arguments: given a close flag alone, uWS writes a 2^63 length
                     this._res.endWithoutBody();
                 } else {
-                    const length = Buffer.byteLength(data ?? "");
+                    // the length the application declared wins, when it is one, as node
+                    const declared = Number(this.headers["content-length"]);
+                    const length =
+                        Number.isSafeInteger(declared) && declared >= 0 ? declared : Buffer.byteLength(data ?? "");
                     this.headers["content-length"] = String(length);
                     this._res.endWithoutBody(length, closeConnection);
                 }

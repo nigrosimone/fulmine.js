@@ -389,13 +389,20 @@ class LiteResponse {
             out.destroy();
             return;
         }
+        const status = this.statusCode;
+        if (status === 204 || status === 304) {
+            // as _finish: no body goes out, so what is written is thrown away
+            out.resume();
+            _respondWhole(this._res, status, this._headers, null, undefined, (flags & LATE) === 0);
+            return;
+        }
         const type = this._type;
         const compress = this.req._route.compress;
         if (compress !== null && type !== null && compression._isCompressible(type)) {
-            compress._deliver(this._res, this.statusCode, this._headers, type, out, this._encoding);
+            compress._deliver(this._res, status, this._headers, type, out, this._encoding);
         } else {
             const bytes = type === null ? null : HEADER_VALUE_BUF[type] || /** @type {any} */ (type);
-            _respond(this._res, this.statusCode, this._headers, bytes, null, false, out);
+            _respond(this._res, status, this._headers, bytes, null, false, out);
         }
     }
 

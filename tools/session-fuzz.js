@@ -47,7 +47,8 @@ const KINDS = [
     "settings",
     "throw",
     "next-error",
-    "matched-verbs"
+    "matched-verbs",
+    "write"
 ];
 
 const PATHS = ["/a", "/a/:id", "/b/:id/c", "/list", "/list/:id", "/x/*rest", "/"];
@@ -113,6 +114,16 @@ function handlerFor(kind, id) {
             };
         case "next-error":
             return (req, res, next) => next(new Error("passed by " + id));
+        case "write":
+            // a HEAD and a 204 send none of it: bytes that go out anyway open the next answer, and
+            // the client drops the connection. The length because node's client drops it by itself
+            // after a HEAD that has none
+            return (req, res) => {
+                res.type("txt").status(id === "r1" ? 204 : 200);
+                if (id === "r2" || req.method === "HEAD") res.set("Content-Length", "12");
+                res.write("first ");
+                setImmediate(() => res.end("second"));
+            };
         default:
             return (req, res) => res.send(id);
     }

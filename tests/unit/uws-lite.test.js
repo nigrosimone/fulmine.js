@@ -939,6 +939,31 @@ test("res.write and res.end, later than the handler too", async () => {
     );
 });
 
+test("res.write under a 204 or a 304 sends no byte, and the response still finishes", async () => {
+    for (const status of [204, 304]) {
+        for (const later of [false, true]) {
+            const events = [];
+            const server = await serve((app) => {
+                app.uwsLite("get", "/s", (req, res) => {
+                    res.on("finish", () => events.push("finish")).on("close", () => events.push("close"));
+                    const answer = () => {
+                        res.status(status).set("X-A", "1").write("a");
+                        setImmediate(() => res.end("b"));
+                    };
+                    later ? setImmediate(answer) : answer();
+                });
+            });
+            // raw: fetch reads no body after these two, so it does not say when there is one
+            const out = await raw(server.port, "GET /s HTTP/1.1\r\nHost: x\r\n\r\n", 100);
+            await server.close();
+            assert.match(out, new RegExp(`^HTTP/1.1 ${status} .*\r\n\r\n$`, "s"));
+            assert.match(out, /x-a: 1/i);
+            assert.doesNotMatch(out, /transfer-encoding/i);
+            assert.deepStrictEqual(events, ["finish", "close"]);
+        }
+    }
+});
+
 test("a write after a whole answer is refused, and send after a write", async () => {
     const seen = [];
     const server = await serve((app) => {
