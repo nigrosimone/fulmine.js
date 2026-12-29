@@ -38,6 +38,7 @@ const {
     validateHeaderValue,
     withUtf8Charset,
     internalized,
+    checkedStatus,
     MAX_RESERVED_BODY
 } = require("./utils.js");
 
@@ -378,6 +379,7 @@ class LiteResponse {
         if ((flags & ANSWERED) !== 0) {
             throw new Error("Cannot set headers after they are sent to the client");
         }
+        this.statusCode = checkedStatus(this.statusCode);
         this._flags = flags | ANSWERED;
         const out = new PassThrough();
         bus.out = out;
@@ -481,12 +483,12 @@ class LiteResponse {
         if ((flags & ANSWERED) !== 0) {
             throw new Error("Cannot set headers after they are sent to the client");
         }
+        const status = checkedStatus(this.statusCode);
         this._flags = flags | ANSWERED;
         if ((flags & ABORTED) !== 0) {
             return this;
         }
         const res = this._res;
-        const status = this.statusCode;
         const compress = this.req._route.compress;
         if (status === 204 || status === 304) {
             // no body and no header describing one, as Express

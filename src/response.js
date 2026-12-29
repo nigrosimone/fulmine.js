@@ -40,6 +40,7 @@ const {
     asStatError,
     httpError,
     headersSentError,
+    checkedStatus,
     applyWriteHead,
     contentTypeFor,
     contentTypeSet,
@@ -503,6 +504,27 @@ module.exports = class Response extends LazyWritable {
     }
 
     /**
+     * node's write(). A status it refuses throws before the stream takes the chunk, or the stream
+     * stays in the middle of a write and the answer to the error never leaves. Through writeHead, so
+     * what hooks it has run, as in node.
+     *
+     * @override
+     * @param {any} chunk
+     * @param {any} [encoding]
+     * @param {any} [callback]
+     * @returns {boolean}
+     */
+    write(chunk, encoding, callback) {
+        if (!this.headersSent) {
+            const status = this.statusCode | 0;
+            if (status < 100 || status > 999) {
+                this.writeHead(this.statusCode);
+            }
+        }
+        return super.write(chunk, encoding, callback);
+    }
+
+    /**
      * Writable's sink: the head if not out yet, then the chunk to uWS through the queue for a
      * chunked response or tryEnd with a Content-Length. Backpressure defers the callback.
      *
@@ -631,21 +653,22 @@ module.exports = class Response extends LazyWritable {
         if (this.headersSent) {
             throw headersSentError("write");
         }
-        this.statusCode = statusCode;
+        const status = checkedStatus(statusCode);
+        this.statusCode = status;
         let reason;
         try {
             reason = applyWriteHead(this, statusMessage, headers);
         } catch (err) {
             // node keeps the phrase settled before the headers threw: a 500 after that goes out "500 OK"
             if (!this.statusText) {
-                this.statusText = typeof statusMessage === "string" ? statusMessage : statuses.message[statusCode];
+                this.statusText = typeof statusMessage === "string" ? statusMessage : statuses.message[status];
             }
             throw err;
         }
         if (reason !== undefined) {
             this.statusText = reason;
         }
-        this.#status = statusCode;
+        this.#status = status;
         this.#statusText = this.statusText;
         this.headersSent = true;
         return this;
@@ -2094,7 +2117,6 @@ module.exports = class Response extends LazyWritable {
         // read from the closures below too, where the checker does not see the shuffle above
         const code = /** @type {number} */ (status);
         this.location(/** @type {string} */ (url));
-        this.status(code);
 
         const address = /** @type {string} */ (this.get("Location"));
         let body;
@@ -2133,6 +2155,8 @@ module.exports = class Response extends LazyWritable {
                 }
             });
         }
+        // after format(), as Express: the answer to a refused status carries its Vary
+        this.status(code);
         // before the HEAD check, as Express: a HEAD answers the GET body's length
         this.set("Content-Length", String(Buffer.byteLength(body ?? "")));
         if (this.req.method === "HEAD") {

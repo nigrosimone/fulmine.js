@@ -1089,7 +1089,11 @@ module.exports = class Router extends EventEmitter {
             if (err.headers && typeof err.headers === "object") {
                 carried = err.headers;
             }
-        } else if (!(response.statusCode >= 400 && response.statusCode <= 599)) {
+        } else if (
+            // a number, as finalhandler: res.statusCode = "404" is a 500 here
+            typeof response.statusCode !== "number" ||
+            !(response.statusCode >= 400 && response.statusCode <= 599)
+        ) {
             response.statusCode = 500;
         }
         this._sendErrorPage(request, response, err, true, carried);

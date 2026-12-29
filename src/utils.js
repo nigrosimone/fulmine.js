@@ -1136,12 +1136,13 @@ const HEADER_VALUE = /[^\t\x20-\x7e\x80-\xff]/;
  *
  * @param {string} message
  * @param {string} code
+ * @param {ErrorConstructor} [Base]
  * @returns {NodeJS.ErrnoException}
  */
-function headerError(message, code) {
+function headerError(message, code, Base = TypeError) {
     /** @type {NodeJS.ErrnoException} */
-    const err = new TypeError(message);
-    err.name = `TypeError [${code}]`;
+    const err = new Base(message);
+    err.name = `${Base.name} [${code}]`;
     void err.stack;
     delete (/** @type {{name?: string}} */ (err).name);
     err.code = code;
@@ -1163,6 +1164,21 @@ function headersSentError(verb) {
     delete (/** @type {{name?: string}} */ (err).name);
     err.code = "ERR_HTTP_HEADERS_SENT";
     return err;
+}
+
+/**
+ * The status as node's writeHead reads it: truncated, and refused out of 100-999. Without it uWS wrote
+ * the line as it was, "HTTP/1.1 undefined unknown".
+ *
+ * @param {number} status loose, whatever was assigned to res.statusCode
+ * @returns {number}
+ */
+function checkedStatus(status) {
+    const code = status | 0;
+    if (code < 100 || code > 999) {
+        throw headerError(`Invalid status code: ${String(status)}`, "ERR_HTTP_INVALID_STATUS_CODE", RangeError);
+    }
+    return code;
 }
 
 /**
@@ -1468,6 +1484,7 @@ module.exports = {
     httpError,
     httpErrorName,
     headersSentError,
+    checkedStatus,
     applyWriteHead,
     settingsEpoch,
     repairStringPrototype
