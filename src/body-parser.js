@@ -428,7 +428,8 @@ function zstdDecompress() {
  * @returns {number}
  */
 function maxInflated(left) {
-    return left < kMaxLength ? Math.floor(left) + 1 : kMaxLength;
+    // zlib takes 1 at least, and a negative limit is refused by the count that follows
+    return left < kMaxLength ? Math.max(1, Math.floor(left) + 1) : kMaxLength;
 }
 
 /**
@@ -892,13 +893,29 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                 }
                 const inflate = encoded.inflate;
 
+                // not while inflating: content-length counts the compressed bytes, keepChunk counts the rest
+                const tooLarge = !inflate && lengthNumber > limit;
+                // a length over the limit answers before a charset iconv has not, but with a verify
+                // hook after it, as body-parser
                 if (
+                    (!tooLarge || options.verify) &&
                     encoding !== undefined &&
                     encoding !== "utf-8" &&
                     !BUFFER_CHARSETS.has(encoding) &&
                     !loadIconv().encodingExists(encoding)
                 ) {
                     return next(charsetError(encoding));
+                }
+
+                if (tooLarge) {
+                    closeAfterResponse(req, res, lengthNumber);
+                    return next(
+                        bodyError("request entity too large", 413, "entity.too.large", {
+                            expected: lengthNumber,
+                            length: lengthNumber,
+                            limit: limit
+                        })
+                    );
                 }
 
                 // an empty body still produces the parser's empty value, verify hook first
@@ -918,18 +935,6 @@ function createBodyParser(defaultType, beforeReturn, checkOptions, charsetPolicy
                         return;
                     }
                     return beforeReturn(req, res, next, options, empty, encoding);
-                }
-
-                // not while inflating: content-length counts the compressed bytes, keepChunk counts the rest
-                if (!inflate && lengthNumber > limit) {
-                    closeAfterResponse(req, res, lengthNumber);
-                    return next(
-                        bodyError("request entity too large", 413, "entity.too.large", {
-                            expected: lengthNumber,
-                            length: lengthNumber,
-                            limit: limit
-                        })
-                    );
                 }
 
                 // no body read for the verbs that carry none, +10k req/s
