@@ -189,6 +189,40 @@ test("send() carries status, headers and the type its body implies", async () =>
     await close();
 });
 
+test("a 204 or a 304 of send() has no body, the bytes were read as the next answer", async () => {
+    const compress = compressor({ threshold: 0 });
+    const stream = Readable.from(["bytes"]);
+    const { port, close } = await serve((app) => {
+        app.uws("get", "/204", (res) => send(res, 204, { "x-a": "1" }, "bytes"));
+        app.uws("get", "/304", (res, req) => compress.send(res, 304, null, { a: 1 }, compress.negotiate(req)));
+        app.uws("get", "/stream", (res) => send(res, 204, null, stream));
+    });
+    for (const [path, extra] of Object.entries({ "/204": "x-a: 1\r\n", "/304": "", "/stream": "" })) {
+        const answer = await rawRequest(port, `GET ${path} HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip\r\n\r\n`);
+        const [status, ...lines] = answer.split("\r\n");
+        assert.match(status, /^HTTP\/1\.1 (204 No Content|304 Not Modified)$/);
+        assert.strictEqual(answer.slice(answer.indexOf("\r\n\r\n")), "\r\n\r\n", path);
+        assert.strictEqual(answer.includes(extra), true);
+        assert.strictEqual(lines.join().toLowerCase().includes("content-"), false, path);
+    }
+    // nobody reads it
+    assert.strictEqual(stream.destroyed, true);
+    await close();
+});
+
+test("a byte order mark is not in what the read functions give, as with the body parsers", async () => {
+    const { port, close } = await serve((app) => {
+        app.uws("post", "/text", (res) => readText(res, (body) => send(res, 200, null, { length: body.length })));
+        app.uws("post", "/json", (res) => readJson(res, (body) => send(res, 200, null, body)));
+        app.uws("post", "/form", (res) => readForm(res, (body) => send(res, 200, null, body)));
+    });
+    const read = async (path, body) => (await ask(port, path, { method: "POST", body })).body.toString();
+    assert.strictEqual(await read("/text", "\ufeffabc"), '{"length":3}');
+    assert.strictEqual(await read("/json", '\ufeff{"a":1}'), '{"a":1}');
+    assert.strictEqual(await read("/form", "\ufeffa=1"), '{"a":"1"}');
+    await close();
+});
+
 test("send() takes a stream, and a failure answers 500 or breaks the response, never a short 200", async () => {
     const { port, close } = await serve((app) => {
         app.uws("get", "/stream", (res) => send(res, 200, { "content-type": "text/plain" }, Readable.from(["a", "b"])));

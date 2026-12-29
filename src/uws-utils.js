@@ -27,8 +27,8 @@ const { pipeline } = require("stream");
 const bytes = require("bytes");
 const compression = require("./compression.js");
 const parseQuery = require("./parse-query.js");
-const { HEADER_NAME_BUF, HEADER_VALUE_BUF, statusLine, statusLineBytes } = require("./response-utils.js");
-const { negotiateEncoding, MAX_RESERVED_BODY } = require("./utils.js");
+const { HEADER_NAME_BUF, HEADER_VALUE_BUF, statusText, statusLineBytes } = require("./response-utils.js");
+const { negotiateEncoding, stripBom, MAX_RESERVED_BODY } = require("./utils.js");
 
 /** @typedef {import("uWebSockets.js").HttpRequest} UwsRequest */
 /** @typedef {import("uWebSockets.js").HttpResponse} UwsResponse */
@@ -103,7 +103,7 @@ function limitOf(options) {
  * @param {number} status
  */
 function refuse(res, status) {
-    send(res, status, null, statusLine(status).slice(4));
+    send(res, status, null, statusText(status));
 }
 
 /**
@@ -190,14 +190,14 @@ function readBuffer(res, callback, options) {
 }
 
 /**
- * The body as a utf-8 string.
+ * The body as a utf-8 string, without a byte order mark as express.text() has it.
  *
  * @param {UwsResponse} res
  * @param {(body: string) => void} callback
  * @param {ReadOptions} [options]
  */
 function readText(res, callback, options) {
-    collect(res, limitOf(options), (body) => callback(body.toString()));
+    collect(res, limitOf(options), (body) => callback(stripBom(body.toString())));
 }
 
 /**
@@ -215,7 +215,7 @@ function readJson(res, callback, options) {
         }
         let parsed;
         try {
-            parsed = JSON.parse(body.toString());
+            parsed = JSON.parse(stripBom(body.toString()));
         } catch {
             refuse(res, 400);
             return;
@@ -232,7 +232,7 @@ function readJson(res, callback, options) {
  * @param {ReadOptions} [options]
  */
 function readForm(res, callback, options) {
-    collect(res, limitOf(options), (body) => callback(parseQuery(body.toString())));
+    collect(res, limitOf(options), (body) => callback(parseQuery(stripBom(body.toString()))));
 }
 
 // respond()'s arguments for the cork, a function that exists once rather than a closure per
@@ -403,8 +403,24 @@ function impliedType(body) {
 }
 
 /**
+ * A 204 or a 304: a body after it would be read as the next answer of the connection.
+ *
+ * @param {GuardedResponse} res
+ * @param {number} status
+ * @param {Record<string, string>|null|undefined} headers
+ * @param {any} body what the route passed, closed when it is a stream
+ */
+function sendBodiless(res, status, headers, body) {
+    if (typeof body?.pipe === "function") {
+        body.destroy?.();
+    }
+    respondWhole(res, status, headers ?? null, null, undefined, false);
+}
+
+/**
  * The response in one call: status, headers and body, which is a string, bytes, a Readable, or
- * anything else as JSON. A body with no content-type in headers (lowercase) gets the one it implies.
+ * anything else as JSON. A body with no content-type in headers (lowercase) gets the one it implies,
+ * and a 204 or a 304 goes out without it.
  * After an abort it does nothing, so it is safe from a callback that outlived the client, provided
  * guard() or a read function ran before the handler returned.
  *
@@ -415,6 +431,10 @@ function impliedType(body) {
  */
 function send(res, status, headers, body) {
     if (res.aborted === true) {
+        return;
+    }
+    if (status === 204 || status === 304) {
+        sendBodiless(res, status, headers, body);
         return;
     }
     const empty = body === undefined || body === null;
@@ -526,7 +546,7 @@ function compressor(options) {
             if (res.aborted === true) {
                 return;
             }
-            if (body === undefined || body === null) {
+            if (body === undefined || body === null || status === 204 || status === 304) {
                 send(res, status, headers, body);
                 return;
             }
