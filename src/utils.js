@@ -1487,6 +1487,7 @@ module.exports = {
     escapeHtml,
     validateHeaderName,
     validateHeaderValue,
+    headerError,
     headerIsWritable,
     withDefaultCharset,
     withUtf8Charset,

@@ -264,7 +264,7 @@ app.uwsLite(
     (req, res) => {
         res.setHeader("x-a", 1);
         req.user = 1;
-        expectType<string | string[] | undefined>(res.getHeader("x-a"));
+        expectType<number | string | string[] | undefined>(res.getHeader("x-a"));
         expectType<Record<string, string> | undefined>(req.headers);
         expectType<boolean>(res.write("a"));
     }

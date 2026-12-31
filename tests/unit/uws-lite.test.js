@@ -952,6 +952,46 @@ test("a cors preflight ends in the middleware, with no body headers", async () =
     }
 });
 
+test("setHeader() keeps the value as node does, and refuses undefined", async () => {
+    const seen = { express: [], lite: [] };
+    const handler = (log) => (req, res) => {
+        const read = (name) => log.push([typeof res.get(name), String(res.getHeader(name)), res.hasHeader(name)]);
+        for (const value of [true, 0, 7, null, "text"]) {
+            res.setHeader("X-A", value);
+            read("x-a");
+        }
+        res.setHeader("X-B", 1);
+        res.set("x-b", 2);
+        read("X-B");
+        res.setHeader("X-C", 1);
+        res.removeHeader("x-c");
+        read("X-C");
+        assert.throws(() => res.setHeader("X-D", undefined), { code: "ERR_HTTP_INVALID_HEADER_VALUE" });
+        read("X-D");
+        res.setHeader("X-E", 5);
+        res.setHeader("Set-Cookie", ["a=1"]);
+        res.getHeader("set-cookie").push("b=2");
+        res.send("x");
+        assert.throws(() => res.setHeader("X-F", undefined), { code: "ERR_HTTP_HEADERS_SENT" });
+    };
+    const reference = require("express")().get("/r", handler(seen.express));
+    const server = await new Promise((resolve) => {
+        const listening = http.createServer(reference).listen(0, () => resolve(listening));
+    });
+    const { port, close } = await serve((app) => app.uwsLite.get("/r", handler(seen.lite)));
+    const answers = [];
+    for (const each of [/** @type {any} */ (server.address()).port, port]) {
+        const res = await fetch(`http://127.0.0.1:${each}/r`);
+        const names = ["x-a", "x-b", "x-c", "x-d", "x-e"].map((name) => res.headers.get(name));
+        answers.push([res.status, names, res.headers.getSetCookie(), await res.text()]);
+    }
+    server.close();
+    await close();
+    assert.deepStrictEqual(seen.lite, seen.express);
+    assert.deepStrictEqual(answers[1], answers[0]);
+    assert.deepStrictEqual(answers[1][1], ["text", "2", null, null, "5"]);
+});
+
 test("res.set of a content-length leaves it to µWS", async () => {
     const server = await serve((app) => {
         app.uwsLite("get", "/lite", (req, res) => res.set("Content-Length", "2").send("hello"));

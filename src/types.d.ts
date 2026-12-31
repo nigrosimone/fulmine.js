@@ -279,7 +279,7 @@ declare module "fulmine.js" {
             end(body?: string | Uint8Array): this;
             sendStatus(code: number): this;
             setHeader(name: string, value: string | number | string[]): this;
-            getHeader(name: string): string | string[] | undefined;
+            getHeader(name: string): number | string | string[] | undefined;
             hasHeader(name: string): boolean;
             removeHeader(name: string): void;
             /** Chunked, for stream.pipe(res). */

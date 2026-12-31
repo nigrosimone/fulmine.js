@@ -37,6 +37,7 @@ const {
     contentTypeSet,
     validateHeaderName,
     validateHeaderValue,
+    headerError,
     withUtf8Charset,
     internalized,
     headersSentError,
@@ -194,6 +195,8 @@ class LiteResponse {
         this._type = null;
         /** @type {Record<string, string|string[]>|null} */
         this._headers = null;
+        /** @type {Record<string, unknown>|null} what setHeader() was given, where it is not text */
+        this._raw = null;
         this.statusCode = 200;
         this._flags = 0;
         /** @type {any} made on the first listener or write, most answers need neither */
@@ -244,6 +247,9 @@ class LiteResponse {
         const out = Array.isArray(value) ? value.map(String) : String(value);
         validateHeaderValue(field, out);
         (this._headers ??= {})[name] = out;
+        if (this._raw !== null) {
+            delete this._raw[name];
+        }
         return this;
     }
 
@@ -258,30 +264,44 @@ class LiteResponse {
 
     /**
      * @param {string} field
-     * @returns {string|string[]|undefined}
+     * @returns {any}
      */
     get(field) {
         const name = field.toLowerCase();
-        return name === "content-type" ? (this._type ?? undefined) : this._headers?.[name];
+        if (name === "content-type") {
+            return this._type ?? undefined;
+        }
+        return this._raw !== null && name in this._raw ? this._raw[name] : this._headers?.[name];
     }
 
     /**
-     * node's, so a content-type goes out as it is written.
+     * node's, so a content-type goes out as it is written and get() gives a number back as a number.
      *
      * @param {string} name
      * @param {string|number|string[]} value
      * @returns {this}
      */
     setHeader(name, value) {
+        if (value === undefined && (this._flags & ANSWERED) === 0) {
+            throw headerError(`Invalid value "undefined" for header "${name}"`, "ERR_HTTP_INVALID_HEADER_VALUE");
+        }
         if (name.length === "content-type".length && name.toLowerCase() === "content-type") {
             return this._writeType(name, String(value));
         }
-        return this.set(name, /** @type {any} */ (value));
+        this.set(name, /** @type {any} */ (value));
+        // not an array: a push on the one getHeader() gives has to reach the wire, as in node
+        if (typeof value !== "string" && !Array.isArray(value)) {
+            const key = name.toLowerCase();
+            if (key !== "content-length") {
+                (this._raw ??= /** @type {any} */ ({ __proto__: null }))[key] = value;
+            }
+        }
+        return this;
     }
 
     /**
      * @param {string} name
-     * @returns {string|string[]|undefined}
+     * @returns {number|string|string[]|undefined}
      */
     getHeader(name) {
         return this.get(name);
@@ -302,6 +322,9 @@ class LiteResponse {
             this._type = null;
         } else if (this._headers !== null) {
             delete this._headers[key];
+            if (this._raw !== null) {
+                delete this._raw[key];
+            }
         }
     }
 
@@ -660,6 +683,7 @@ function fail(error) {
     this._bus?.out?.destroy(/** @type {Error} */ (error));
     if ((this._flags & ANSWERED) === 0) {
         this._headers = null;
+        this._raw = null;
         this._type = null;
         // what next(err) and http-errors say, as Express's final handler
         const status = /** @type {any} */ (error)?.status ?? /** @type {any} */ (error)?.statusCode;
