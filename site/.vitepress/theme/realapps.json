@@ -1,5 +1,5 @@
 {
-    "date": "2026-10-28",
+    "date": "2026-12-18",
     "machine": "Neoverse-N2",
     "runs": 3,
     "prices": {
@@ -14,94 +14,94 @@
             "name": "actual",
             "title": "Actual Budget, sync server",
             "express": "5.3.0",
-            "fulmine": "5.25.12",
+            "fulmine": "5.34.5",
             "day": {
                 "express": {
-                    "cpuMs": 60.43349506919463,
-                    "mbOut": 0.5635989921795822
+                    "cpuMs": 73.24408699965917,
+                    "mbOut": 0.7341363105370737
                 },
                 "fulmine": {
-                    "cpuMs": 49.109158889135266,
-                    "mbOut": 0.5618533341327683
+                    "cpuMs": 61.47989960620547,
+                    "mbOut": 0.7316829576850651
                 },
                 "fulmine + patch": {
-                    "cpuMs": 48.90694895682908,
-                    "mbOut": 0.3927567250565061
+                    "cpuMs": 60.74052075177267,
+                    "mbOut": 0.56926451055279
                 }
             },
             "endpoints": [
                 {
                     "name": "health",
                     "what": "GET /health, the container health check",
-                    "plain": 2.944179149790146,
-                    "patch": 2.982430997699954
+                    "plain": 2.9635429021158206,
+                    "patch": 2.933931557521027
                 },
                 {
                     "name": "validate",
                     "what": "GET /account/validate, the session check on every client start",
-                    "plain": 1.400889425266418,
-                    "patch": 1.4049459041731067
+                    "plain": 1.399233489359371,
+                    "patch": 1.4083632807181303
                 },
                 {
                     "name": "list-files",
                     "what": "GET /sync/list-user-files, the budget picker",
-                    "plain": 1.3544718064273835,
-                    "patch": 1.3516875811337083
+                    "plain": 1.3191236860359639,
+                    "patch": 1.3106910447761195
                 },
                 {
                     "name": "sync-idle",
                     "what": "POST /sync/sync with nothing new, what an open budget sends over and over",
-                    "plain": 1.1152247336970642,
-                    "patch": 1.1197029809338708
+                    "plain": 1.089327191601752,
+                    "patch": 1.0881701590711932
                 },
                 {
                     "name": "sync-day",
                     "what": "POST /sync/sync from a day back, a client catching up",
-                    "plain": 1.0463150657325415,
-                    "patch": 1.047895561627387
+                    "plain": 1.0482392568454308,
+                    "patch": 1.0709617180205415
                 },
                 {
                     "name": "index",
                     "what": "GET /, the web app's index.html",
-                    "plain": 8.175916169066856,
-                    "patch": 8.043082453902354
+                    "plain": 8.121061718434852,
+                    "patch": 8.233207132388863
                 },
                 {
                     "name": "bundle",
                     "what": "GET of the main bundle, 1.2 MB: a first visit, a new release, a browser without cache",
-                    "plain": 1.4611100860083772,
-                    "patch": 34.601540332387515
+                    "plain": 1.4838647394456688,
+                    "patch": 37.4371247593377
                 },
                 {
                     "name": "bundle-304",
                     "what": "GET of the main bundle with If-None-Match, a returning browser",
-                    "plain": 2.229247693762298,
-                    "patch": 2.022238817909813
+                    "plain": 2.275110016313588,
+                    "patch": 1.9769460953458597
                 }
             ],
             "spread": {
-                "fulmine": [0.18560296341084515, 0.18912889687707612],
-                "fulmine + patch": [0.1831387109869489, 0.19158000872695924]
+                "fulmine": [0.15726390164462234, 0.16524536837840165],
+                "fulmine + patch": [0.16362038516918054, 0.1715707961236249]
             },
-            "noise": 0.0588238874605973,
+            "noise": 0.04680303748084147,
             "year": {
                 "express": {
-                    "tasks": 1.3989234969720978,
-                    "compute": 484.05550842228524,
-                    "egress": 18080.29970029226,
-                    "total": 18564.355208714547
+                    "tasks": 1.6954649768439625,
+                    "compute": 586.6647912875479,
+                    "egress": 23551.150196428585,
+                    "total": 24137.814987716134
                 },
                 "fulmine": {
-                    "tasks": 1.1367860853966498,
-                    "compute": 393.3507212689488,
-                    "egress": 18024.29885377094,
-                    "total": 18417.649575039886
+                    "tasks": 1.423145824217719,
+                    "compute": 492.4369180958152,
+                    "egress": 23472.446445267957,
+                    "total": 23964.883363363773
                 },
                 "fulmine + patch": {
-                    "tasks": 1.1321052999265993,
-                    "compute": 391.73107588060185,
-                    "egress": 12599.66642393186,
-                    "total": 12991.397499812461
+                    "tasks": 1.406030572957701,
+                    "compute": 486.5146988548237,
+                    "egress": 18262.049972323388,
+                    "total": 18748.56467117821
                 }
             }
         },
@@ -109,94 +109,94 @@
             "name": "librechat",
             "title": "LibreChat, API server",
             "express": "5.3.0",
-            "fulmine": "5.25.12",
+            "fulmine": "5.34.5",
             "day": {
                 "express": {
-                    "cpuMs": 62.57382967395053,
-                    "mbOut": 0.2175413933212494
+                    "cpuMs": 60.72232332999149,
+                    "mbOut": 0.21745288011058475
                 },
                 "fulmine": {
-                    "cpuMs": 58.99992077962625,
-                    "mbOut": 0.21764644667711558
+                    "cpuMs": 56.34483159347579,
+                    "mbOut": 0.21785713607507848
                 },
                 "fulmine + patch": {
-                    "cpuMs": 46.40599179891131,
-                    "mbOut": 0.1852858253922828
+                    "cpuMs": 46.58316643476547,
+                    "mbOut": 0.18537088323002143
                 }
             },
             "endpoints": [
                 {
                     "name": "health",
                     "what": "GET /health, the container health check",
-                    "plain": 3.479403108143703,
-                    "patch": 3.49619644117508
+                    "plain": 3.5696856617483546,
+                    "patch": 3.5195395011224555
                 },
                 {
                     "name": "index",
                     "what": "GET /, the page, with a CSP nonce of its own each time",
-                    "plain": 1.2459681408924508,
-                    "patch": 2.180682893751677
+                    "plain": 1.232531144866959,
+                    "patch": 2.1933817333094674
                 },
                 {
                     "name": "bundle",
                     "what": "GET of the main bundle, 0.9 MB served from its .gz twin: a first visit, a new release",
-                    "plain": 1.1257027328994271,
-                    "patch": 10.758315318575905
+                    "plain": 1.114387191571067,
+                    "patch": 11.005298597859644
                 },
                 {
                     "name": "config",
                     "what": "GET /api/config, the first call of every page load",
-                    "plain": 1.0411775111570571,
-                    "patch": 1.2198302520883166
+                    "plain": 1.035419658214066,
+                    "patch": 1.2209457654288005
                 },
                 {
                     "name": "user",
                     "what": "GET /api/user, the signed in user",
-                    "plain": 1.085964012793281,
-                    "patch": 1.283514986376022
+                    "plain": 1.0815887431708167,
+                    "patch": 1.2575425123422928
                 },
                 {
                     "name": "endpoints",
                     "what": "GET /api/endpoints, the model menu",
-                    "plain": 1.077415512231514,
-                    "patch": 1.2524253679046953
+                    "plain": 1.0760135656055723,
+                    "patch": 1.2253763587786337
                 },
                 {
                     "name": "convos",
                     "what": "GET /api/convos, the sidebar: 25 conversations of 200",
-                    "plain": 1.0574297031276496,
-                    "patch": 1.2201342281879195
+                    "plain": 1.060914525139665,
+                    "patch": 1.2034700315457412
                 },
                 {
                     "name": "messages",
                     "what": "GET /api/messages/:id, opening a conversation of 20 messages",
-                    "plain": 1.0606761051719156,
-                    "patch": 1.2415041256321533
+                    "plain": 1.0487606930157012,
+                    "patch": 1.2566585429291974
                 }
             ],
             "spread": {
-                "fulmine": [0.04853153857599146, 0.060346689836872636],
-                "fulmine + patch": [0.24417836987548713, 0.26354526623883967]
+                "fulmine": [0.025753632844269125, 0.07740177335720466],
+                "fulmine + patch": [0.22614186810814374, 0.24322304016082874]
             },
-            "noise": 0.018565173654026546,
+            "noise": 0.019461631882095265,
             "year": {
                 "express": {
-                    "tasks": 1.4484682794895953,
-                    "compute": 501.1989940689898,
-                    "egress": 6978.744893167034,
-                    "total": 7479.943887236024
+                    "tasks": 1.4056093363423956,
+                    "compute": 486.36894256119575,
+                    "egress": 6975.905382453817,
+                    "total": 7462.274325015012
                 },
                 "fulmine": {
-                    "tasks": 1.3657389069357926,
-                    "compute": 472.572976577923,
-                    "egress": 6982.115013030513,
-                    "total": 7454.6879896084365
+                    "tasks": 1.304278509108236,
+                    "compute": 451.30644972163185,
+                    "egress": 6988.873945377272,
+                    "total": 7440.180395098904
                 },
                 "fulmine + patch": {
-                    "tasks": 1.0742127731229467,
-                    "compute": 371.69910375600205,
-                    "egress": 5943.98375403954,
-                    "total": 6315.682857795542
+                    "tasks": 1.0783140378417932,
+                    "compute": 373.1182233740173,
+                    "egress": 5946.71241611934,
+                    "total": 6319.830639493357
                 }
             }
         }

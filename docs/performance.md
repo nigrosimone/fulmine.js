@@ -15,7 +15,7 @@ import ArenaChart from '../site/.vitepress/theme/ArenaChart.vue'
 
 The numbers we quote in the README and on the home page are the ones of [HttpArena](https://www.http-arena.com/),
 which runs every framework on its own hardware. There Fulmine answers up to <!--arena:best-->33x<!--/arena--> the requests of Express
-(<!--arena:date-->23 December 2026<!--/arena-->). See [every workload](/#benchmarks), with p99 latency and memory, and the
+(<!--arena:date-->30 December 2026<!--/arena-->). See [every workload](/#benchmarks), with p99 latency and memory, and the
 [rankings](#framework-rankings).
 
 The CI table below is ours. We keep it to notice when a change makes something slower, and because it
@@ -24,7 +24,7 @@ has cases that HttpArena does not have, like large route tables.
 ## Routing and middleware in CI
 
 Each row divides Fulmine’s throughput by Express’s on Node 26. A value below 1× means Express
-served more requests per second. The table covers <!--speedup:period:text-->the last 20 CI runs, with 3 CPU types seen at least 3 times, 27 December 2026<!--/speedup-->.
+served more requests per second. The table covers <!--speedup:period:text-->the last 37 CI runs, with 6 CPU types seen at least 3 times, 27 December 2026 to 31 December 2026<!--/speedup-->.
 
 The median gives each CPU type equal weight by taking the median of its run results first.
 The range shows the lowest and highest individual runs, on any CPU. Newer scenarios have fewer runs.
@@ -37,11 +37,11 @@ Fulmine gains the most when routing takes up a large share of the work. The nati
 matches a route directly, so the gap grows as the route table grows. The ranges below compare
 the slowest and fastest CPU medians for each scenario.
 
-- **Route tables.** A thousand routes measure <!--speedup:routing/routes-1000:to-->8.7x to 13.1x<!--/speedup-->, or <!--speedup:routing/routes-1000-params:to-->8.8x to 14.1x<!--/speedup--> with a parameter in every route. A parameterised route in a mounted router measures <!--speedup:routing/router-mounted-params:to-->5.2x to 10.2x<!--/speedup-->.
-- **Plain routing.** Results span <!--speedup:plain:to-->2.0x to 4.0x<!--/speedup-->. Hello world measures <!--speedup:routing/hello-world:to-->2.0x to 2.1x<!--/speedup-->, an API endpoint with parameters and a query <!--speedup:routing/api-endpoint:to-->2.1x to 4.0x<!--/speedup-->, and a query string alone <!--speedup:routing/query-string:to-->2.0x to 2.6x<!--/speedup-->.
-- **Request shapes.** Five routes in one process measure <!--speedup:routing/api-mixed:to-->1.9x to 3.3x<!--/speedup-->, nested routers <!--speedup:routing/nested-routers:to-->2.1x to 2.5x<!--/speedup-->, a URL-encoded body <!--speedup:middlewares/body-urlencoded:to-->2.3x to 4.4x<!--/speedup-->, and a thousand concurrent connections <!--speedup:connections/high-concurrency:to-->2.0x to 2.2x<!--/speedup-->.
-- **Middleware.** A chain of 100 middlewares measures <!--speedup:routing/middlewares-100:to-->1.7x to 2.0x<!--/speedup-->. A stack of helmet, cors, cookie-parser, `express.json()` and morgan measures <!--speedup:middlewares/realistic-stack:to-->1.9x to 2.4x<!--/speedup-->.
-- **Static files.** Fulmine’s `express.static` serves a 4 KiB file from memory and checks it against the disk on every request. It measures <!--speedup:middlewares/express-static-small:to-->3.6x to 5.7x<!--/speedup--> on that file and <!--speedup:middlewares/express-static:to-->3.0x to 3.5x<!--/speedup--> on a 250 KiB file.
+- **Route tables.** A thousand routes measure <!--speedup:routing/routes-1000:to-->8.7x to 23.6x<!--/speedup-->, or <!--speedup:routing/routes-1000-params:to-->8.8x to 26.8x<!--/speedup--> with a parameter in every route. A parameterised route in a mounted router measures <!--speedup:routing/router-mounted-params:to-->5.3x to 11.4x<!--/speedup-->.
+- **Plain routing.** Results span <!--speedup:plain:to-->2.0x to 4.0x<!--/speedup-->. Hello world measures <!--speedup:routing/hello-world:to-->2.0x to 2.6x<!--/speedup-->, an API endpoint with parameters and a query <!--speedup:routing/api-endpoint:to-->2.1x to 4.0x<!--/speedup-->, and a query string alone <!--speedup:routing/query-string:to-->2.0x to 3.0x<!--/speedup-->.
+- **Request shapes.** Five routes in one process measure <!--speedup:routing/api-mixed:to-->1.9x to 3.2x<!--/speedup-->, nested routers <!--speedup:routing/nested-routers:to-->2.1x to 3.0x<!--/speedup-->, a URL-encoded body <!--speedup:middlewares/body-urlencoded:to-->2.3x to 4.4x<!--/speedup-->, and a thousand concurrent connections <!--speedup:connections/high-concurrency:to-->2.0x to 2.6x<!--/speedup-->.
+- **Middleware.** A chain of 100 middlewares measures <!--speedup:routing/middlewares-100:to-->1.7x to 2.4x<!--/speedup-->. A stack of helmet, cors, cookie-parser, `express.json()` and morgan measures <!--speedup:middlewares/realistic-stack:to-->1.8x to 2.5x<!--/speedup-->.
+- **Static files.** Fulmine’s `express.static` serves a 4 KiB file from memory and checks it against the disk on every request. It measures <!--speedup:middlewares/express-static-small:to-->3.6x to 6.0x<!--/speedup--> on that file and <!--speedup:middlewares/express-static:to-->2.5x to 3.5x<!--/speedup--> on a 250 KiB file.
 
 Shared work limits the gain. Both servers use `JSON.parse` for JSON, zlib for gzip and OpenSSL
 for hashing. A 5 MiB stream can hit the memory bandwidth limit. On a 76 KiB response,
@@ -98,7 +98,7 @@ arriving at a handler costs no matching at all:
 ```
 
 That is the whole difference on a large route table: the scan grows with the table and the match
-does not, which is why a thousand routes measure <!--speedup:tables:median-->11<!--/speedup-->x and a handful measure <!--speedup:plain:median-->2.6<!--/speedup-->x, in the median.
+does not, which is why a thousand routes measure <!--speedup:tables:median-->15<!--/speedup-->x and a handful measure <!--speedup:plain:median-->2.7<!--/speedup-->x, in the median.
 
 Two more things happen on the way in, and `npx fulmine.js profile` will tell you which of them your
 routes get:

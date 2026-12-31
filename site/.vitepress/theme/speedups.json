@@ -1,355 +1,356 @@
 {
-    "period": "the last 20 CI runs, with 3 CPU types seen at least 3 times, 27 December 2026",
+    "period": "the last 37 CI runs, with 6 CPU types seen at least 3 times, 27 December 2026 to 31 December 2026",
     "cpus": {
-        "AMD EPYC 7763": 4,
-        "AMD EPYC 9V45": 6,
-        "Intel Xeon 6973P": 2,
-        "AMD EPYC 9V74": 4,
-        "Intel Xeon 6975P": 2,
-        "Intel Xeon Platinum 8370C": 2
+        "AMD EPYC 7763": 8,
+        "AMD EPYC 9V45": 9,
+        "Intel Xeon Platinum 8573C": 3,
+        "Intel Xeon Platinum 8370C": 3,
+        "Intel Xeon 6973P": 4,
+        "AMD EPYC 9V74": 8,
+        "Intel Xeon 6975P": 2
     },
     "figures": {
         "routing/api-endpoint": {
             "min": 2.07,
-            "low": 2.1100000000000003,
-            "median": 3.31,
+            "low": 2.12,
+            "median": 3.29,
             "best": 3.965,
             "max": 4.02,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "routing/api-mixed": {
             "min": 1.84,
-            "low": 1.885,
-            "median": 2.855,
-            "best": 3.27,
+            "low": 1.95,
+            "median": 2.98,
+            "best": 3.22,
             "max": 3.35,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon Platinum 8370C",
+            "runs": 37
         },
         "routing/arena-baseline-get": {
             "min": 1.89,
-            "low": 1.935,
-            "median": 2.575,
-            "best": 2.785,
+            "low": 1.94,
+            "median": 2.8425000000000002,
+            "best": 3.125,
             "max": 3.27,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "routing/arena-baseline-post": {
             "min": 2.05,
-            "low": 2.0949999999999998,
-            "median": 3.235,
+            "low": 2.14,
+            "median": 3.515,
             "best": 4.325,
-            "max": 4.47,
+            "max": 4.6,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "engines/art": {
             "min": 1.71,
-            "low": 1.7349999999999999,
-            "median": 2.1500000000000004,
-            "best": 2.415,
+            "low": 1.74,
+            "median": 2.17,
+            "best": 2.38,
             "max": 2.49,
             "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "runs": 37
         },
         "middlewares/body-json-4kb": {
             "min": 2.01,
-            "low": 2.08,
-            "median": 3.165,
-            "best": 3.715,
-            "max": 3.83,
+            "low": 2.1,
+            "median": 2.95,
+            "best": 3.83,
+            "max": 4.01,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "middlewares/body-json-512kb": {
-            "min": 1,
-            "low": 1.045,
-            "median": 1.2149999999999999,
-            "best": 1.25,
-            "max": 1.48,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "min": 0.96,
+            "low": 1.06,
+            "median": 1.1749999999999998,
+            "best": 1.2349999999999999,
+            "max": 1.53,
+            "cpu": "AMD EPYC 9V74",
+            "runs": 37
         },
         "middlewares/body-json-echo": {
             "min": 2.07,
-            "low": 2.25,
-            "median": 3.605,
-            "best": 4.305,
-            "max": 4.42,
+            "low": 2.29,
+            "median": 3.785,
+            "best": 4.404999999999999,
+            "max": 4.6,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "middlewares/compression-file": {
             "min": 1.35,
-            "low": 1.44,
-            "median": 1.44,
-            "best": 1.52,
-            "max": 1.56,
+            "low": 1.35,
+            "median": 1.4224999999999999,
+            "best": 1.53,
+            "max": 1.57,
             "cpu": "AMD EPYC 9V45",
-            "runs": 20
+            "runs": 37
         },
         "routing/fallback-scan": {
             "min": 3.88,
-            "low": 4.1,
-            "median": 6.06,
-            "best": 7.1899999999999995,
+            "low": 4.15,
+            "median": 6.24,
+            "best": 8.23,
             "max": 8.25,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "cpu": "Intel Xeon Platinum 8370C",
+            "runs": 37
         },
         "routing/hello-world": {
             "min": 1.84,
             "low": 1.96,
-            "median": 2.045,
-            "best": 2.125,
-            "max": 2.49,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "median": 2.2075,
+            "best": 2.58,
+            "max": 2.7,
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "connections/high-concurrency": {
-            "min": 1.93,
-            "low": 2.02,
-            "median": 2.1500000000000004,
-            "best": 2.24,
-            "max": 2.62,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "min": 1.89,
+            "low": 2.0149999999999997,
+            "median": 2.2699999999999996,
+            "best": 2.615,
+            "max": 2.7,
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "routing/json-list-gzip": {
-            "min": 1.3,
-            "low": 1.36,
-            "median": 1.4849999999999999,
-            "best": 1.53,
+            "min": 1.25,
+            "low": 1.35,
+            "median": 1.44,
+            "best": 1.52,
             "max": 1.58,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "cpu": "Intel Xeon Platinum 8370C",
+            "runs": 37
         },
         "middlewares/json-list-identity": {
             "min": 1.56,
-            "low": 1.6150000000000002,
-            "median": 2.1500000000000004,
+            "low": 1.61,
+            "median": 1.9375,
             "best": 2.29,
             "max": 2.36,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "routing/json-list": {
             "min": 1.54,
-            "low": 1.57,
-            "median": 2.08,
-            "best": 2.3,
+            "low": 1.58,
+            "median": 1.88,
+            "best": 2.2350000000000003,
             "max": 2.38,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "uws-lite/json-brotli": {
-            "min": 1.61,
-            "low": 1.76,
-            "median": 1.83,
-            "best": 2.0599999999999996,
+            "min": 1.51,
+            "low": 1.56,
+            "median": 1.725,
+            "best": 2.05,
             "max": 2.16,
             "cpu": "AMD EPYC 9V45",
-            "runs": 20
+            "runs": 37
         },
         "uws-lite/json-gzip": {
-            "min": 2.18,
-            "low": 2.48,
-            "median": 2.535,
-            "best": 2.69,
-            "max": 2.82,
+            "min": 2.1,
+            "low": 2.15,
+            "median": 2.465,
+            "best": 2.74,
+            "max": 2.85,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "uws-lite/json-identity": {
             "min": 2.19,
-            "low": 2.26,
-            "median": 2.9749999999999996,
-            "best": 3.3099999999999996,
+            "low": 2.27,
+            "median": 3.195,
+            "best": 3.38,
             "max": 3.59,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "uws-lite/json-plain": {
             "min": 2.02,
-            "low": 2.08,
-            "median": 2.645,
-            "best": 2.885,
+            "low": 2.14,
+            "median": 2.9299999999999997,
+            "best": 3.165,
             "max": 3.25,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "uws-lite/json-small": {
             "min": 2.14,
             "low": 2.24,
-            "median": 2.955,
-            "best": 3.175,
+            "median": 3.2199999999999998,
+            "best": 3.55,
             "max": 3.71,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "uws-lite/text-unicode": {
             "min": 3.33,
-            "low": 3.375,
-            "median": 4.0200000000000005,
-            "best": 4.609999999999999,
-            "max": 4.77,
+            "low": 3.38,
+            "median": 3.8449999999999998,
+            "best": 4.744999999999999,
+            "max": 5.14,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "routing/middlewares-100": {
             "min": 1.6,
-            "low": 1.665,
-            "median": 1.9549999999999998,
-            "best": 2.045,
-            "max": 2.21,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "low": 1.67,
+            "median": 2.05,
+            "best": 2.44,
+            "max": 2.52,
+            "cpu": "Intel Xeon Platinum 8573C",
+            "runs": 37
         },
         "routing/nested-routers": {
             "min": 2,
-            "low": 2.075,
-            "median": 2.415,
-            "best": 2.4749999999999996,
+            "low": 2.08,
+            "median": 2.5925000000000002,
+            "best": 2.9699999999999998,
             "max": 3.02,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "middlewares/body-urlencoded": {
-            "min": 2.22,
-            "low": 2.31,
-            "median": 3.545,
-            "best": 4.405,
+            "min": 2.15,
+            "low": 2.29,
+            "median": 3.6075,
+            "best": 4.43,
             "max": 4.66,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "routing/query-string": {
-            "min": 1.93,
-            "low": 2.04,
-            "median": 2.565,
-            "best": 2.65,
+            "min": 1.91,
+            "low": 1.97,
+            "median": 2.68,
+            "best": 2.975,
             "max": 3.02,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "streaming/readable-hash-4mb": {
             "min": 0.97,
-            "low": 1.02,
-            "median": 1.06,
+            "low": 1.01,
+            "median": 1.02,
             "best": 1.09,
-            "max": 1.09,
+            "max": 1.12,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "middlewares/realistic-stack": {
             "min": 1.73,
-            "low": 1.8599999999999999,
-            "median": 2.33,
-            "best": 2.4050000000000002,
-            "max": 2.44,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "low": 1.84,
+            "median": 2.3175,
+            "best": 2.47,
+            "max": 2.57,
+            "cpu": "Intel Xeon Platinum 8573C",
+            "runs": 37
         },
         "routing/router-list-and-item": {
             "min": 1.94,
-            "low": 2.0549999999999997,
-            "median": 2.63,
-            "best": 2.83,
-            "max": 3,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "low": 2.06,
+            "median": 2.775,
+            "best": 2.945,
+            "max": 3.15,
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "routing/router-mounted-params": {
             "min": 5.11,
-            "low": 5.2,
-            "median": 7.27,
-            "best": 10.155000000000001,
-            "max": 11.39,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "low": 5.35,
+            "median": 9.504999999999999,
+            "best": 11.39,
+            "max": 11.99,
+            "cpu": "Intel Xeon Platinum 8370C",
+            "runs": 37
         },
         "routing/routes-1000-params": {
             "min": 8.43,
-            "low": 8.81,
-            "median": 10.815,
-            "best": 14.129999999999999,
+            "low": 8.78,
+            "median": 16.884999999999998,
+            "best": 26.79,
             "max": 29.19,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "routing/routes-1000": {
             "min": 8.15,
-            "low": 8.655000000000001,
-            "median": 10.355,
-            "best": 13.105,
+            "low": 8.67,
+            "median": 14.09,
+            "best": 23.565,
             "max": 23.84,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "middlewares/express-static": {
             "min": 2.28,
-            "low": 2.95,
-            "median": 3.15,
+            "low": 2.5149999999999997,
+            "median": 2.8625,
             "best": 3.45,
-            "max": 3.48,
+            "max": 3.62,
             "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "runs": 37
         },
         "middlewares/express-static-small": {
             "min": 3.48,
-            "low": 3.585,
-            "median": 4.275,
-            "best": 5.71,
+            "low": 3.6,
+            "median": 5.23,
+            "best": 6.04,
             "max": 6.18,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "streaming/writable-with-content-length": {
-            "min": 0.98,
+            "min": 0.96,
             "low": 1.01,
-            "median": 1.0150000000000001,
-            "best": 1.0150000000000001,
+            "median": 1.0175,
+            "best": 1.02,
             "max": 1.04,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 20
+            "cpu": "Intel Xeon 6973P",
+            "runs": 37
         },
         "streaming/writable-no-content-length": {
             "min": 0.95,
-            "low": 1.005,
+            "low": 1.01,
             "median": 1.0150000000000001,
-            "best": 1.02,
+            "best": 1.03,
             "max": 1.05,
-            "cpu": "AMD EPYC 7763",
-            "runs": 20
+            "cpu": "Intel Xeon Platinum 8573C",
+            "runs": 37
         },
         "plain": {
             "min": 1.84,
             "low": 1.96,
-            "median": 2.565,
+            "median": 2.68,
             "best": 3.965,
             "max": 4.02,
             "cpu": "AMD EPYC 7763",
-            "runs": 60
+            "runs": 111
         },
         "body": {
             "min": 2.07,
-            "low": 2.25,
-            "median": 3.575,
-            "best": 4.405,
+            "low": 2.29,
+            "median": 3.69625,
+            "best": 4.43,
             "max": 4.66,
             "cpu": "AMD EPYC 7763",
-            "runs": 40
+            "runs": 74
         },
         "tables": {
             "min": 8.15,
-            "low": 8.655000000000001,
-            "median": 10.585,
-            "best": 14.129999999999999,
+            "low": 8.67,
+            "median": 15.487499999999999,
+            "best": 26.79,
             "max": 29.19,
-            "cpu": "AMD EPYC 9V74",
-            "runs": 40
+            "cpu": "Intel Xeon 6973P",
+            "runs": 74
         }
     }
 }

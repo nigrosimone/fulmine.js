@@ -1,9 +1,9 @@
 {
-    "date": "2026-12-23",
+    "date": "2026-12-30",
     "round": "Alpha Round",
     "cpu": "AMD Ryzen Threadripper PRO 3995WX 64-Cores",
     "total": 93,
-    "rank": 7,
+    "rank": 9,
     "jsRank": 2,
     "jsTotal": 8,
     "best": 33,
@@ -50,7 +50,7 @@
             "label": "Static files over TLS",
             "connections": 1024,
             "fulmine": {
-                "rps": 757478,
+                "rps": 766790,
                 "p99": 3.24,
                 "memory": 3.3
             },
@@ -73,9 +73,9 @@
             "label": "Compressed JSON",
             "connections": 4096,
             "fulmine": {
-                "rps": 434413,
-                "p99": 26.8,
-                "memory": 6.9
+                "rps": 417077,
+                "p99": 27.9,
+                "memory": 2.4
             },
             "rivals": {
                 "node-h3": {
@@ -120,9 +120,9 @@
             "label": "Compressed JSON",
             "connections": 16384,
             "fulmine": {
-                "rps": 431129,
-                "p99": 87.9,
-                "memory": 7.9
+                "rps": 419223,
+                "p99": 90.3,
+                "memory": 2.7
             },
             "rivals": {
                 "node-h3": {
@@ -167,9 +167,9 @@
             "label": "Short-lived",
             "connections": 4096,
             "fulmine": {
-                "rps": 1826292,
-                "p99": 8.72,
-                "memory": 2.1
+                "rps": 1875801,
+                "p99": 8.55,
+                "memory": 2.2
             },
             "rivals": {
                 "node-h3": {
@@ -214,9 +214,9 @@
             "label": "Async delay",
             "connections": 32000,
             "fulmine": {
-                "rps": 2370097,
-                "p99": 15.2,
-                "memory": 5.2
+                "rps": 2437685,
+                "p99": 15.7,
+                "memory": 5.3
             },
             "rivals": {
                 "node-h3": {
@@ -257,9 +257,9 @@
             "label": "Baseline",
             "connections": 4096,
             "fulmine": {
-                "rps": 2065842,
-                "p99": 3.04,
-                "memory": 2.1
+                "rps": 2109866,
+                "p99": 3.03,
+                "memory": 2.2
             },
             "rivals": {
                 "node-h3": {
@@ -304,8 +304,8 @@
             "label": "JSON over TLS",
             "connections": 4096,
             "fulmine": {
-                "rps": 1308283,
-                "p99": 6.57,
+                "rps": 1282609,
+                "p99": 6.84,
                 "memory": 2.2
             },
             "rivals": {
@@ -351,573 +351,573 @@
         {
             "slug": "ntex",
             "lang": "Rust",
-            "score": 6285,
+            "score": 6251,
             "rank": 1
-        },
-        {
-            "slug": "genhttp-ioxide",
-            "lang": "C#",
-            "score": 5842,
-            "rank": 2
         },
         {
             "slug": "morojs",
             "lang": "JS",
-            "score": 5750,
-            "rank": 3,
+            "score": 6139,
+            "rank": 2,
             "jsRank": 1
         },
         {
-            "slug": "dusty",
-            "lang": "Zig",
-            "score": 5692,
-            "rank": 4
-        },
-        {
-            "slug": "paozhu",
-            "lang": "C++",
-            "score": 5171,
-            "rank": 5
-        },
-        {
-            "slug": "bun",
-            "lang": "TS",
-            "score": 5094,
-            "rank": 6,
-            "jsRank": 2
-        },
-        {
-            "slug": "fulmine.js",
-            "lang": "JS",
-            "score": 5065,
-            "rank": 7,
-            "jsRank": 3
-        },
-        {
-            "slug": "actix",
-            "lang": "Rust",
-            "score": 5021,
-            "rank": 8
-        },
-        {
-            "slug": "vertx",
-            "lang": "Java",
-            "score": 4889,
-            "rank": 9
-        },
-        {
-            "slug": "vertx-graalvm",
-            "lang": "Java",
-            "score": 4881,
-            "rank": 10
-        },
-        {
-            "slug": "tinystruct",
-            "lang": "Java",
-            "score": 4762,
-            "rank": 11
-        },
-        {
-            "slug": "fiber",
-            "lang": "Go",
-            "score": 4647,
-            "rank": 12
+            "slug": "genhttp-ioxide",
+            "lang": "C#",
+            "score": 5807,
+            "rank": 3
         },
         {
             "slug": "tako",
             "lang": "Rust",
-            "score": 4614,
+            "score": 5684,
+            "rank": 4
+        },
+        {
+            "slug": "dusty",
+            "lang": "Zig",
+            "score": 5657,
+            "rank": 5
+        },
+        {
+            "slug": "paozhu",
+            "lang": "C++",
+            "score": 5141,
+            "rank": 6
+        },
+        {
+            "slug": "bun",
+            "lang": "TS",
+            "score": 5066,
+            "rank": 7,
+            "jsRank": 2
+        },
+        {
+            "slug": "actix",
+            "lang": "Rust",
+            "score": 4987,
+            "rank": 8
+        },
+        {
+            "slug": "fulmine.js",
+            "lang": "JS",
+            "score": 4986,
+            "rank": 9,
+            "jsRank": 3
+        },
+        {
+            "slug": "vertx",
+            "lang": "Java",
+            "score": 4859,
+            "rank": 10
+        },
+        {
+            "slug": "vertx-graalvm",
+            "lang": "Java",
+            "score": 4851,
+            "rank": 11
+        },
+        {
+            "slug": "tinystruct",
+            "lang": "Java",
+            "score": 4773,
+            "rank": 12
+        },
+        {
+            "slug": "fiber",
+            "lang": "Go",
+            "score": 4619,
             "rank": 13
         },
         {
             "slug": "galay",
             "lang": "C++",
-            "score": 4556,
+            "score": 4526,
             "rank": 14
         },
         {
             "slug": "spliffy",
             "lang": "JS",
-            "score": 4319,
+            "score": 4290,
             "rank": 15,
             "jsRank": 4
         },
         {
             "slug": "libuvcpp",
             "lang": "C++",
-            "score": 4243,
+            "score": 4214,
             "rank": 16
         },
         {
             "slug": "boring",
             "lang": "C#",
-            "score": 4226,
+            "score": 4200,
             "rank": 17
-        },
-        {
-            "slug": "araara",
-            "lang": "OCaml",
-            "score": 3542,
-            "rank": 18
-        },
-        {
-            "slug": "mq-bridge",
-            "lang": "Rust",
-            "score": 3533,
-            "rank": 19
-        },
-        {
-            "slug": "flare",
-            "lang": "Mojo",
-            "score": 3520,
-            "rank": 20
-        },
-        {
-            "slug": "rama",
-            "lang": "Rust",
-            "score": 3388,
-            "rank": 21
-        },
-        {
-            "slug": "bootgly",
-            "lang": "PHP",
-            "score": 3266,
-            "rank": 22
-        },
-        {
-            "slug": "lute",
-            "lang": "Luau",
-            "score": 3179,
-            "rank": 23
-        },
-        {
-            "slug": "cutelyst",
-            "lang": "C++",
-            "score": 3043,
-            "rank": 24
-        },
-        {
-            "slug": "genhttp",
-            "lang": "C#",
-            "score": 2956,
-            "rank": 25
-        },
-        {
-            "slug": "drogon",
-            "lang": "C++",
-            "score": 2931,
-            "rank": 26
-        },
-        {
-            "slug": "mq-bridge-py",
-            "lang": "Python",
-            "score": 2905,
-            "rank": 27
-        },
-        {
-            "slug": "micronaut",
-            "lang": "Java",
-            "score": 2778,
-            "rank": 28
-        },
-        {
-            "slug": "trillium",
-            "lang": "Rust",
-            "score": 2722,
-            "rank": 29
-        },
-        {
-            "slug": "crocket",
-            "lang": "C++",
-            "score": 2716,
-            "rank": 30
-        },
-        {
-            "slug": "simplew",
-            "lang": "C#",
-            "score": 2651,
-            "rank": 31
-        },
-        {
-            "slug": "micronaut-production",
-            "lang": "Java",
-            "score": 2639,
-            "rank": 32
-        },
-        {
-            "slug": "axum",
-            "lang": "Rust",
-            "score": 2550,
-            "rank": 33
-        },
-        {
-            "slug": "helidon-production",
-            "lang": "Java",
-            "score": 2484,
-            "rank": 34
         },
         {
             "slug": "elysia",
             "lang": "TS",
-            "score": 2480,
-            "rank": 35,
+            "score": 3875,
+            "rank": 18,
             "jsRank": 5
         },
         {
-            "slug": "go-fasthttp",
-            "lang": "Go",
-            "score": 2386,
-            "rank": 36
-        },
-        {
-            "slug": "aspnet-minimal",
+            "slug": "genhttp",
             "lang": "C#",
-            "score": 2336,
-            "rank": 37
+            "score": 3738,
+            "rank": 19
         },
         {
-            "slug": "ring-http-exchange",
-            "lang": "Clojure",
-            "score": 2293,
-            "rank": 38
+            "slug": "araara",
+            "lang": "OCaml",
+            "score": 3522,
+            "rank": 20
+        },
+        {
+            "slug": "mq-bridge",
+            "lang": "Rust",
+            "score": 3501,
+            "rank": 21
+        },
+        {
+            "slug": "flare",
+            "lang": "Mojo",
+            "score": 3493,
+            "rank": 22
+        },
+        {
+            "slug": "rama",
+            "lang": "Rust",
+            "score": 3358,
+            "rank": 23
+        },
+        {
+            "slug": "bootgly",
+            "lang": "PHP",
+            "score": 3240,
+            "rank": 24
+        },
+        {
+            "slug": "lute",
+            "lang": "Luau",
+            "score": 3148,
+            "rank": 25
+        },
+        {
+            "slug": "simplew",
+            "lang": "C#",
+            "score": 3135,
+            "rank": 26
+        },
+        {
+            "slug": "cutelyst",
+            "lang": "C++",
+            "score": 3019,
+            "rank": 27
+        },
+        {
+            "slug": "drogon",
+            "lang": "C++",
+            "score": 2904,
+            "rank": 28
+        },
+        {
+            "slug": "mq-bridge-py",
+            "lang": "Python",
+            "score": 2879,
+            "rank": 29
+        },
+        {
+            "slug": "micronaut",
+            "lang": "Java",
+            "score": 2755,
+            "rank": 30
+        },
+        {
+            "slug": "crocket",
+            "lang": "C++",
+            "score": 2713,
+            "rank": 31
+        },
+        {
+            "slug": "trillium",
+            "lang": "Rust",
+            "score": 2690,
+            "rank": 32
         },
         {
             "slug": "ktor",
             "lang": "Kotlin",
-            "score": 2256,
-            "rank": 39
-        },
-        {
-            "slug": "hono-bun",
-            "lang": "TS",
-            "score": 2160,
-            "rank": 40,
-            "jsRank": 6
-        },
-        {
-            "slug": "carter",
-            "lang": "C#",
-            "score": 2088,
-            "rank": 41
-        },
-        {
-            "slug": "oxpecker",
-            "lang": "F#",
-            "score": 2060,
-            "rank": 42
-        },
-        {
-            "slug": "armeria",
-            "lang": "Java",
-            "score": 2045,
-            "rank": 43
-        },
-        {
-            "slug": "genhttp-kestrel",
-            "lang": "C#",
-            "score": 1998,
-            "rank": 44
-        },
-        {
-            "slug": "userver",
-            "lang": "C++",
-            "score": 1906,
-            "rank": 45
+            "score": 2683,
+            "rank": 33
         },
         {
             "slug": "roadrunner",
             "lang": "Erlang",
-            "score": 1827,
-            "rank": 46
+            "score": 2626,
+            "rank": 34
         },
         {
-            "slug": "rocket",
-            "lang": "Rust",
-            "score": 1788,
-            "rank": 47
+            "slug": "micronaut-production",
+            "lang": "Java",
+            "score": 2616,
+            "rank": 35
         },
         {
-            "slug": "fastendpoints",
+            "slug": "carter",
             "lang": "C#",
-            "score": 1777,
-            "rank": 48
+            "score": 2566,
+            "rank": 36
         },
         {
-            "slug": "nifra",
-            "lang": "TS",
-            "score": 1770,
-            "rank": 49,
-            "jsRank": 7
+            "slug": "axum",
+            "lang": "Rust",
+            "score": 2522,
+            "rank": 37
+        },
+        {
+            "slug": "helidon-production",
+            "lang": "Java",
+            "score": 2466,
+            "rank": 38
+        },
+        {
+            "slug": "go-fasthttp",
+            "lang": "Go",
+            "score": 2362,
+            "rank": 39
+        },
+        {
+            "slug": "aspnet-minimal",
+            "lang": "C#",
+            "score": 2294,
+            "rank": 40
         },
         {
             "slug": "codebehind",
             "lang": "C#",
-            "score": 1767,
+            "score": 2292,
+            "rank": 41
+        },
+        {
+            "slug": "ring-http-exchange",
+            "lang": "Clojure",
+            "score": 2276,
+            "rank": 42
+        },
+        {
+            "slug": "fastendpoints",
+            "lang": "C#",
+            "score": 2255,
+            "rank": 43
+        },
+        {
+            "slug": "hono-bun",
+            "lang": "TS",
+            "score": 2146,
+            "rank": 44,
+            "jsRank": 6
+        },
+        {
+            "slug": "oxpecker",
+            "lang": "F#",
+            "score": 2047,
+            "rank": 45
+        },
+        {
+            "slug": "armeria",
+            "lang": "Java",
+            "score": 2024,
+            "rank": 46
+        },
+        {
+            "slug": "genhttp-kestrel",
+            "lang": "C#",
+            "score": 1985,
+            "rank": 47
+        },
+        {
+            "slug": "watson",
+            "lang": "C#",
+            "score": 1905,
+            "rank": 48
+        },
+        {
+            "slug": "userver",
+            "lang": "C++",
+            "score": 1888,
+            "rank": 49
+        },
+        {
+            "slug": "servicestack",
+            "lang": "C#",
+            "score": 1814,
             "rank": 50
+        },
+        {
+            "slug": "rocket",
+            "lang": "Rust",
+            "score": 1768,
+            "rank": 51
+        },
+        {
+            "slug": "nifra",
+            "lang": "TS",
+            "score": 1760,
+            "rank": 52,
+            "jsRank": 7
         },
         {
             "slug": "node-h3",
             "lang": "JS",
-            "score": 1688,
-            "rank": 51,
+            "score": 1677,
+            "rank": 53,
             "jsRank": 8
         },
         {
             "slug": "salvo",
             "lang": "Rust",
-            "score": 1586,
-            "rank": 52
+            "score": 1559,
+            "rank": 54
         },
         {
             "slug": "fastify",
             "lang": "JS",
-            "score": 1523,
-            "rank": 53,
+            "score": 1510,
+            "rank": 55,
             "jsRank": 9
         },
         {
             "slug": "neton",
             "lang": "Kotlin",
-            "score": 1392,
-            "rank": 54
+            "score": 1380,
+            "rank": 56
         },
         {
             "slug": "lapis",
             "lang": "Lua",
-            "score": 1385,
-            "rank": 55
+            "score": 1368,
+            "rank": 57
         },
         {
             "slug": "aiohttp",
             "lang": "Python",
-            "score": 1360,
-            "rank": 56
+            "score": 1345,
+            "rank": 58
         },
         {
             "slug": "jooby",
             "lang": "Java",
-            "score": 1303,
-            "rank": 57
+            "score": 1294,
+            "rank": 59
         },
         {
             "slug": "koa",
             "lang": "JS",
-            "score": 1302,
-            "rank": 58,
+            "score": 1288,
+            "rank": 60,
             "jsRank": 10
         },
         {
             "slug": "gin",
             "lang": "Go",
-            "score": 1289,
-            "rank": 59
+            "score": 1279,
+            "rank": 61
         },
         {
             "slug": "echo",
             "lang": "Go",
-            "score": 1265,
-            "rank": 60
+            "score": 1256,
+            "rank": 62
         },
         {
             "slug": "hapi",
             "lang": "JS",
-            "score": 1265,
-            "rank": 61,
+            "score": 1253,
+            "rank": 63,
             "jsRank": 11
         },
         {
             "slug": "reitit",
             "lang": "Clojure",
-            "score": 1228,
-            "rank": 62
+            "score": 1210,
+            "rank": 64
         },
         {
             "slug": "roda",
             "lang": "Ruby",
-            "score": 1222,
-            "rank": 63
+            "score": 1208,
+            "rank": 65
         },
         {
             "slug": "chi",
             "lang": "Go",
-            "score": 1214,
-            "rank": 64
+            "score": 1205,
+            "rank": 66
         },
         {
             "slug": "express",
             "lang": "JS",
-            "score": 1196,
-            "rank": 65,
-            "jsRank": 12
-        },
-        {
-            "slug": "phoenix-bandit",
-            "lang": "Elixir",
             "score": 1183,
-            "rank": 66
+            "rank": 67,
+            "jsRank": 12
         },
         {
             "slug": "fletch",
             "lang": "Dart",
-            "score": 1177,
-            "rank": 67
+            "score": 1172,
+            "rank": 68
+        },
+        {
+            "slug": "phoenix-bandit",
+            "lang": "Elixir",
+            "score": 1172,
+            "rank": 69
         },
         {
             "slug": "zinc",
             "lang": "Go",
-            "score": 1158,
-            "rank": 68
+            "score": 1150,
+            "rank": 70
         },
         {
             "slug": "http4k",
             "lang": "Kotlin",
-            "score": 1123,
-            "rank": 69
+            "score": 1106,
+            "rank": 71
         },
         {
             "slug": "hono-node",
             "lang": "TS",
-            "score": 1083,
-            "rank": 70,
+            "score": 1077,
+            "rank": 72,
             "jsRank": 13
         },
         {
             "slug": "vibe.d",
             "lang": "D",
-            "score": 1075,
-            "rank": 71
+            "score": 1060,
+            "rank": 73
         },
         {
             "slug": "hyperf",
             "lang": "PHP",
-            "score": 1044,
-            "rank": 72
+            "score": 1032,
+            "rank": 74
         },
         {
             "slug": "blackbull",
             "lang": "Python",
-            "score": 1037,
-            "rank": 73
+            "score": 1024,
+            "rank": 75
         },
         {
             "slug": "sinatra",
             "lang": "Ruby",
-            "score": 1034,
-            "rank": 74
-        },
-        {
-            "slug": "spring-boot",
-            "lang": "Java",
-            "score": 1016,
-            "rank": 75
+            "score": 1009,
+            "rank": 76
         },
         {
             "slug": "starlette",
             "lang": "Python",
-            "score": 1016,
-            "rank": 76
+            "score": 1004,
+            "rank": 77
+        },
+        {
+            "slug": "spring-boot",
+            "lang": "Java",
+            "score": 1002,
+            "rank": 78
+        },
+        {
+            "slug": "hanami",
+            "lang": "Ruby",
+            "score": 999,
+            "rank": 79
         },
         {
             "slug": "warp",
             "lang": "Haskell",
             "score": 994,
-            "rank": 77
-        },
-        {
-            "slug": "litestar",
-            "lang": "Python",
-            "score": 903,
-            "rank": 78
+            "rank": 80
         },
         {
             "slug": "rage",
             "lang": "Ruby",
-            "score": 897,
-            "rank": 79
+            "score": 896,
+            "rank": 81
+        },
+        {
+            "slug": "litestar",
+            "lang": "Python",
+            "score": 892,
+            "rank": 82
         },
         {
             "slug": "plug-cowboy",
             "lang": "Elixir",
-            "score": 827,
-            "rank": 80
-        },
-        {
-            "slug": "fastapi",
-            "lang": "Python",
-            "score": 811,
-            "rank": 81
+            "score": 817,
+            "rank": 83
         },
         {
             "slug": "nestjs",
             "lang": "TS",
-            "score": 811,
-            "rank": 82,
+            "score": 801,
+            "rank": 84,
             "jsRank": 14
+        },
+        {
+            "slug": "fastapi",
+            "lang": "Python",
+            "score": 801,
+            "rank": 85
         },
         {
             "slug": "php-fpm",
             "lang": "PHP",
-            "score": 806,
-            "rank": 83
+            "score": 795,
+            "rank": 86
         },
         {
             "slug": "http4s",
             "lang": "Scala",
-            "score": 722,
-            "rank": 84
+            "score": 716,
+            "rank": 87
         },
         {
-            "slug": "hanami",
+            "slug": "rails",
             "lang": "Ruby",
-            "score": 701,
-            "rank": 85
+            "score": 571,
+            "rank": 88
         },
         {
             "slug": "robyn",
             "lang": "Python",
             "score": 563,
-            "rank": 86
-        },
-        {
-            "slug": "rails",
-            "lang": "Ruby",
-            "score": 561,
-            "rank": 87
-        },
-        {
-            "slug": "watson",
-            "lang": "C#",
-            "score": 411,
-            "rank": 88
+            "rank": 89
         },
         {
             "slug": "mojolicious",
             "lang": "Perl",
-            "score": 275,
-            "rank": 89
+            "score": 272,
+            "rank": 90
         },
         {
             "slug": "klite",
             "lang": "Kotlin",
             "score": 160,
-            "rank": 90
+            "rank": 91
         },
         {
             "slug": "flask",
             "lang": "Python",
             "score": 158,
-            "rank": 91
+            "rank": 92
         },
         {
             "slug": "django",
             "lang": "Python",
-            "score": 109,
-            "rank": 92
-        },
-        {
-            "slug": "servicestack",
-            "lang": "C#",
-            "score": 95,
+            "score": 108,
             "rank": 93
         }
     ]
