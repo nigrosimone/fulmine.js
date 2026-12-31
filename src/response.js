@@ -108,6 +108,26 @@ const RANGE_OPTIONS = { combine: true };
 const CHUNKED_VALUE = /(?:^|\W)chunked(?:$|\W)/i;
 
 /**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isText(value) {
+    return typeof value === "string";
+}
+
+/**
+ * A number, a boolean or null: setHeader keeps it as it was given, node's way, and writeHeaders makes
+ * the text. No check is needed, that text is always a valid header.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isPlainValue(value) {
+    const type = typeof value;
+    return type === "number" || type === "boolean" || type === "bigint" || value === null;
+}
+
+/**
  * What a body written in pieces needs, made on the first piece or chunked header: on the response
  * each field is 8 bytes on every request, and most send once.
  */
@@ -765,7 +785,8 @@ module.exports = class Response extends LazyWritable {
             if (closing && header === "keep-alive") {
                 continue;
             }
-            const value = headers[header];
+            /** @type {any} */
+            let value = headers[header];
             if (header === "content-length") {
                 this.chunkedTransfer = false;
                 this.totalSize = parseInt(value);
@@ -777,18 +798,18 @@ module.exports = class Response extends LazyWritable {
                 (this.#stream ??= new ResponseStream()).userChunked = true;
                 continue;
             }
-            // a string first, nearly every value is one
-            const isText = typeof value === "string";
-            const list = isText || !Array.isArray(value) ? null : value;
-            // only text is joined, the rest crosses alone as before. false is joined as "false", the
-            // content-type res.set stores for an unknown type
-            let joinable = joins && (isText || list !== null || value === false);
-            if (joinable && list !== null) {
-                for (let i = 0; i < list.length; i++) {
-                    if (typeof list[i] !== "string") {
-                        joinable = false;
-                        break;
-                    }
+            // only text is joined, the rest crosses alone. A string first, nearly every value is one
+            let joinable = joins;
+            /** @type {any[]|null} */
+            let list = null;
+            if (typeof value !== "string") {
+                if (Array.isArray(value)) {
+                    list = value;
+                    joinable = joins && list.every(isText);
+                } else if (isPlainValue(value)) {
+                    value = String(value);
+                } else {
+                    joinable = false;
                 }
             }
             if (!joinable) {
@@ -811,7 +832,7 @@ module.exports = class Response extends LazyWritable {
             }
             const count = list === null ? 1 : list.length;
             for (let i = 0; i < count; i++) {
-                const text = list === null ? (value === false ? "false" : value) : list[i];
+                const text = list === null ? value : list[i];
                 if (
                     lines === 1 &&
                     !pair &&
@@ -1076,9 +1097,11 @@ module.exports = class Response extends LazyWritable {
                 } else {
                     // the length the application declared wins, when it is one, as node
                     const declared = Number(this.headers["content-length"]);
-                    const length =
-                        Number.isSafeInteger(declared) && declared >= 0 ? declared : Buffer.byteLength(data ?? "");
-                    this.headers["content-length"] = String(length);
+                    const usable = Number.isSafeInteger(declared) && declared >= 0;
+                    const length = usable ? declared : Buffer.byteLength(data ?? "");
+                    if (!usable) {
+                        this.headers["content-length"] = String(length);
+                    }
                     this._res.endWithoutBody(length, closeConnection);
                 }
             } else {
@@ -1169,11 +1192,12 @@ module.exports = class Response extends LazyWritable {
         }
         if (typeof body === "string" && !isBuffer) {
             const contentType = this.headers["content-type"];
-            if (!contentType) {
+            if (!contentType || typeof contentType !== "string") {
+                // a type that is not text is replaced too, as Express does
                 if (!skipContentType) {
                     this.headers["content-type"] = "text/html; charset=utf-8";
                 }
-            } else if (!skipContentType && typeof contentType === "string" && contentType !== JSON_UTF8) {
+            } else if (!skipContentType && contentType !== JSON_UTF8) {
                 // the charset is replaced, the body goes out as utf-8. json()'s literal is already it
                 this.headers["content-type"] = withUtf8Charset(contentType);
             }
@@ -1629,15 +1653,21 @@ module.exports = class Response extends LazyWritable {
             err.code = "ERR_HTTP_INVALID_HEADER_VALUE";
             throw err;
         }
-        // as text, as node serialises them: a raw number would throw in uWS's writeHeader. Checked
-        // before it is stored, a bad value in here throws on the flush with nobody left to catch it
-        const out = Array.isArray(value) ? value.map(String) : String(value);
-        validateHeaderValue(field, out);
+        // checked before it is stored, a bad value in here throws on the flush with nobody left to catch it
+        /** @type {any} */
+        let kept = value;
+        if (typeof value === "string") {
+            validateHeaderValue(field, value);
+        } else if (!isPlainValue(value)) {
+            // the text of an object, it can change after the check
+            kept = Array.isArray(value) ? value.map(String) : String(value);
+            validateHeaderValue(field, kept);
+        }
         // node drops its Keep-Alive once the response set Connection itself, as every SSE library does
         if (key === "connection" && this.headers["keep-alive"] === SEEDED_KEEP_ALIVE) {
             delete (/** @type {Record<string, string|string[]>} */ (this.headers)["keep-alive"]);
         }
-        this.headers[key] = out;
+        this.headers[key] = kept;
         return this;
     }
 
@@ -1901,7 +1931,7 @@ module.exports = class Response extends LazyWritable {
     /**
      * Reads a response header that has been set, case insensitively.
      * @param {string} field
-     * @returns {string|string[]|undefined}
+     * @returns {any} text, or the number, the boolean or the null given to setHeader
      */
     get(field) {
         return this.headers[headerKey(field)];
@@ -1910,7 +1940,7 @@ module.exports = class Response extends LazyWritable {
     /**
      * node's name for get().
      * @param {string} field
-     * @returns {string|string[]|undefined}
+     * @returns {any}
      */
     getHeader(field) {
         return this.get(field);

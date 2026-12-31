@@ -73,7 +73,7 @@ const TYPES = [
     "application/x-own"
 ];
 const NAMES = ["X-One", "x-two", "Cache-Control", "Location"];
-const HEADER_VALUES = ["1", "a, b", "", 7, true, ["a", "b"], ["one"], "bad\nvalue"];
+const HEADER_VALUES = ["1", "a, b", "", 7, 0, true, null, ["a", "b"], ["one"], "bad\nvalue"];
 // valid, bodiless, and what status() has to refuse
 const STATUSES = [200, 201, 202, 204, 205, 304, 400, 404, 500, 599, 99, 1000, "200", 200.5];
 
@@ -323,7 +323,6 @@ function handlerFor(plan, log) {
         log.push(`mark ${req.mark}, late ${req.late}`);
     };
     const answer = (req, res) => {
-        log.lite = res.constructor.name === "LiteResponse";
         for (const [step, name, value] of plan.steps) {
             if (step === "statusCode") res.statusCode = name;
             else if (step === "setObject") res.set({ [name]: value });
@@ -526,9 +525,6 @@ function register(plan, app, factory, log) {
     app.use(answerError);
 }
 
-/** A number or a boolean set with setHeader() is read back as text where the Express route answers. */
-const asText = (/** @type {string} */ line) => line.replace(/^((?:get|getHeader) \S+) (\d+|true)$/, '$1 "$2"');
-
 /**
  * One program on one arm.
  *
@@ -537,7 +533,7 @@ const asText = (/** @type {string} */ line) => line.replace(/^((?:get|getHeader)
  */
 async function runOn(plan, arm) {
     const factory = arm === "express" ? realExpress : fulmine;
-    /** @type {string[] & {lite?: boolean}} */
+    /** @type {string[]} */
     const log = [];
     const app = factory();
     register(plan, app, factory, log);
@@ -578,8 +574,7 @@ async function runOn(plan, arm) {
     });
     await settled([log], plan.kind === "lite" && plan.listeners);
     stop();
-    const joined = (/** @type {string[]} */ lines) => lines.sort().join("\n    ");
-    return { ...answered, log: joined(log.slice()), text: joined(log.map(asText)), lite: log.lite };
+    return { ...answered, log: log.slice().sort().join("\n    ") };
 }
 
 /** @returns {Promise<{what: string, express: string, fulmine: string}|null>} */
@@ -598,10 +593,7 @@ async function compare(plan) {
             got.then = expected.then;
             if (plan.request.cut && got.answer === null) continue;
         }
-        const found =
-            got.lite !== false
-                ? difference(expected, got)
-                : difference({ ...expected, log: expected.text }, { ...got, log: got.text });
+        const found = difference(expected, got);
         if (found !== null) return { ...found, what: `${found.what} ${i === 0 ? "over uWS" : "through node:http"}` };
     }
     return null;

@@ -1,7 +1,7 @@
 "use strict";
 
 // writeHeaders joins the head in one uWS call from the third line on. The bytes must be the same
-// as one call per line, also for values the API never stores (a number, undefined, a Buffer), that
+// as one call per line, also for values the API never stores (undefined, a Buffer), that
 // the comparison suite cannot reach.
 
 const test = require("node:test");
@@ -194,9 +194,22 @@ test("a value the API never stores crosses alone, the lines around it keep their
     compare({ ...PAIR, "x-a": "1", "x-list": ["2", Buffer.from("3")], "x-b": "4" });
     compare({ ...PAIR, "x-a": "1", "x-list": ["2", false], "x-b": "4" });
     // one uWS throws on, after the lines before it went out
-    compare({ ...PAIR, "x-a": "1", "x-b": "2", "x-number": 5, "x-c": "3" });
-    compare({ "x-number": 5, "x-a": "1" });
     compare({ ...PAIR, "x-list": ["1", 2], "x-a": "3" });
+});
+
+test("a number, a boolean or null kept by setHeader() goes out as text, in the joined head", () => {
+    const written = (/** @type {unknown} */ value) => {
+        const app = express();
+        const uws = fakeUws();
+        const res = new app._response(uws, { _connectionClose: false, _isHead: false, headers: {} }, app);
+        res.headers = { ...PAIR, "x-a": "1", "x-b": value, "x-c": "3" };
+        res.writeHeaders(true);
+        return [uws.wire, uws.crossings];
+    };
+    assert.ok(String(written(5)[0]).includes("x-b: 5\r\n"));
+    for (const value of [5, 0, true, false, null, 10n]) {
+        assert.deepStrictEqual(written(value), written(String(value)));
+    }
 });
 
 test("behind the node shim every line crosses on its own", () => {
