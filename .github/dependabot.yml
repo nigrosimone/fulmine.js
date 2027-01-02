@@ -50,6 +50,19 @@ updates:
             update-types: ["version-update:semver-major"]
           - dependency-name: etag
             update-types: ["version-update:semver-major"]
+          # Express 5.3 depends on fresh and statuses at 2, and compression on compressible at 2.
+          # fresh 3 and compressible 3 are no longer functions, and fresh 3 stops reading
+          # cache-control: no-cache. statuses 3 renames the text of 413 and 422
+          - dependency-name: fresh
+            update-types: ["version-update:semver-major"]
+          - dependency-name: statuses
+            update-types: ["version-update:semver-major"]
+          - dependency-name: compressible
+            update-types: ["version-update:semver-major"]
+          # body-parser 2 depends on iconv-lite 0.7, and 1 decodes some bytes of many charsets
+          # differently, so req.body would not be the text Express gives
+          - dependency-name: iconv-lite
+            update-types: ["version-update:semver-major"]
           # TypeScript 7 has no JS API, which eslint-plugin-sonarjs loads, and its checkJs reads the
           # module.exports types differently (70 errors). Reopen when the tooling moves
           - dependency-name: typescript
